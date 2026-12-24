@@ -1,43 +1,233 @@
 ---
-title: "Quantile vs. standard residuals in LMs and LMMs"
+title: "LMs and LMMs"
 subtitle: "DHARMa workshop, ISEC 2027, Mérida"
 format:
   revealjs:
     theme: [default, ../../theme.scss]
+execute:
+  echo: false
+  message: false
 ---
 
-## Same model, two residual plots
+```{r setup}
+library(DHARMa)
+library(lme4)
+library(glmmTMB)
+stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion("DHARMa") >= "0.6.0")
+```
 
-- `plot(lm)` and `plot(simulateResiduals(lm))`
-- What looks the same? What differs?
+## Same model, two residual plots {.smaller}
 
-## Two scales
+```{r twoPlots, fig.width = 10, fig.height = 5.8}
+set.seed(2)
+x <- runif(200)
+y <- 1 + 2 * x + 2 * x^2 + rnorm(200, sd = 0.2 + 0.4 * x)
+fit <- lm(y ~ x)
+layout(matrix(c(1:4, 5, 5, 6, 6), 2, byrow = TRUE), heights = c(2, 3))
+par(mar = c(4, 4, 2, 1), cex = 0.8)
+plot(fit)
+par(mar = c(4, 4, 3, 1))
+plotQQunif(simulateResiduals(fit))
+plotResiduals(simulateResiduals(fit))
+```
 
-- Standard: normal around 0
-- Quantile: uniform around 0.5
-- One scale for all model types
+- Top: `plot(fit)`, bottom: `plot(simulateResiduals(fit))`
+- Which problems do you see, and in which panels?
 
-## LMMs
+## Two scales, same information {.smaller}
 
-- Random effects and residual error
-- Which level do we check?
+```{r scales, fig.width = 10, fig.height = 4.5}
+res <- residuals(simulateResiduals(fit, n = 1000))
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+plot(rstandard(fit), res, xlab = "Standardized residual", ylab = "Quantile residual")
+curve(pnorm(x), add = TRUE, col = "red", lwd = 2)
+plot(rstandard(fit), residuals(simulateResiduals(fit, n = 1000), quantileFunction = qnorm),
+     xlab = "Standardized residual", ylab = "Quantile residual, normal scale")
+abline(0, 1, col = "red", lwd = 2)
+```
 
-## Misfit
+- LM: quantile residual = position of the standardized residual in the normal distribution (red)
+- `residuals(res, quantileFunction = qnorm)` returns to the familiar scale
+- Little is gained for an LM; the gain is one scale for all models
 
-- Curve in residuals vs. predictor
-- Add the term, transform, GAM
+## What corresponds to what? {.smaller}
 
-## Heteroscedasticity
+| `plot(lm)` | DHARMa |
+|:--|:--|
+| Residuals vs. fitted: curve | residuals vs. predicted: all quantile lines move together |
+| Normal Q-Q | QQ plot, uniformity test, outlier test |
+| Scale-location: spread | distance between the quantile lines, `absoluteDeviation = TRUE` |
+| Residuals vs. leverage | **no equivalent**: DHARMa does not measure influence |
+| - | residuals vs. any predictor, tests for groups, time, space, phylogeny |
 
-- Spread changes with a predictor
-- Model the variance
+: {tbl-colwidths="[35,65]"}
 
-## Autocorrelation
+- An LM estimates its residual variance: the dispersion test cannot show much
 
-- Groups, time, space, phylogeny
-- Test, then random effect or correlation structure
+## LMMs: two distributions to check {.smaller}
 
-## Exercise
+```{r lmm, fig.width = 10, fig.height = 4}
+set.seed(1)
+dat <- data.frame(group = gl(40, 10), x = runif(400))
+dat$y <- dat$x + (rexp(40) - 1)[dat$group] + rnorm(400, sd = 0.5)
+fitLMM <- lmer(y ~ x + (1 | group), data = dat)
+par(mfrow = c(1, 2), cex = 0.8)
+plotQQunif(simulateResiduals(fitLMM), main = "Residuals (conditional)")
+qqnorm(ranef(fitLMM)$group[, 1], main = "Fitted random effects")
+qqline(ranef(fitLMM)$group[, 1], col = "red")
+```
 
-- Three data sets, one problem each
-- Find it, fix it, check again
+- Default (conditional) residuals: check the last level, the residual error
+- Random effects: here skewed, not visible in the residuals; check them separately with `ranef()`
+- Conditional or unconditional: session 3
+
+## Misfit: curve, shift or fan {.smaller}
+
+```{r misfit, fig.width = 10, fig.height = 4}
+set.seed(1)
+dat <- data.frame(x = runif(400), habitat = gl(2, 200, labels = c("forest", "meadow")))
+dat$y <- ifelse(dat$habitat == "forest", 1, -1) * 2 * (dat$x - 0.5) + rnorm(400, sd = 0.5)
+res <- simulateResiduals(lm(y ~ x + habitat, data = dat))
+par(mfrow = c(1, 3), cex = 0.8)
+plotResiduals(res, form = ~x, main = "All data")
+for (h in levels(dat$habitat))
+  plotResiduals(recalculateResiduals(res, sel = dat$habitat == h), form = ~x, main = h)
+```
+
+- Left: looks like heteroscedasticity
+- In fact: missing interaction `x:habitat`; visible in the residuals per habitat (`recalculateResiduals(res, sel = ...)`)
+
+## Heteroscedasticity: pattern {.smaller}
+
+```{r hetero, fig.width = 10, fig.height = 4}
+set.seed(1)
+dat <- data.frame(x = runif(300))
+dat$y <- 1 + dat$x + rnorm(300, sd = exp(-2 + 2 * dat$x))
+fit1 <- glmmTMB(y ~ x, data = dat)
+fit2 <- glmmTMB(y ~ x, dispformula = ~x, data = dat)
+par(mfrow = c(1, 3), cex = 0.8)
+plotResiduals(simulateResiduals(fit1), form = dat$x, xlab = "x", main = "Constant variance")
+plotResiduals(simulateResiduals(fit1), form = dat$x, xlab = "x", absoluteDeviation = TRUE,
+              main = "absoluteDeviation = TRUE")
+plotResiduals(simulateResiduals(fit2), form = dat$x, xlab = "x", main = "dispformula = ~x")
+```
+
+- Model the variance: `glmmTMB(y ~ x, dispformula = ~x)`
+- Or transform the response, if the effects are still easy to interpret afterwards
+
+## Heteroscedasticity: consequences {.smaller}
+
+```{r heteroConsequences, fig.width = 10, fig.height = 4}
+set.seed(1)
+pValue <- function(n, sd) {
+  group <- rep(1:2, n)
+  summary(lm(rnorm(sum(n), sd = sd[group]) ~ factor(group)))$coefficients[2, 4]
+}
+designs <- list("Small group has\nthe large variance:" = list(n = c(20, 80), sd = c(3, 1)),
+                "Equal variances\nin both groups:" = list(n = c(20, 80), sd = c(1, 1)),
+                "Large group has\nthe large variance:" = list(n = c(20, 80), sd = c(1, 3)))
+par(mfrow = c(1, 3), mar = c(4, 4, 5, 1), cex = 0.9)
+for (name in names(designs)) {
+  p <- replicate(1000, pValue(designs[[name]]$n, designs[[name]]$sd))
+  hist(p, breaks = 0:20 / 20, ylim = c(0, 350), col = rep(c("red", "grey80"), c(1, 19)), border = "white",
+       xlab = "p-value", ylab = "Data sets",
+       main = sprintf("%s\n%.0f %% significant", name, 100 * mean(p < 0.05)))
+}
+```
+
+- 1000 data sets, 20 and 80 observations per group, no difference between the means
+- Estimates are unbiased, but standard errors and p-values are wrong, in both directions
+
+## Exercise 1: insects (20 min) {.smaller}
+
+- Instructions: document of session 2
+- Insect biomass in three habitats and three nutrient treatments
+- Find the problems, correct the model and check again
+- What changes in the results?
+
+## Dependence within groups {.smaller}
+
+```{r groups, fig.width = 10, fig.height = 4.2}
+set.seed(1)
+dat <- data.frame(plot = gl(10, 20), x = runif(200))
+dat$y <- dat$x + rnorm(10, sd = 0.7)[dat$plot] + rnorm(200)
+res <- simulateResiduals(lm(y ~ x, data = dat))
+par(mfrow = c(1, 2), cex = 0.8)
+plotResiduals(res, form = ~x, main = "Against the predictor")
+plotResiduals(res, form = ~plot, main = "Against the grouping variable")
+```
+
+- Each group is shifted: `plotResiduals(res, form = ~plot)`
+- Solution: random effect (or fixed effect, if there are few groups)
+- Ignored: standard errors too small for predictors that vary between groups
+
+## Dependence in time {.smaller}
+
+```{r time, fig.width = 10, fig.height = 4.5}
+set.seed(1)
+dat <- data.frame(time = 1:150, x = runif(150))
+dat$y <- dat$x + as.numeric(arima.sim(list(ar = 0.6), 150)) * 0.7 + rnorm(150, sd = 0.5)
+res <- simulateResiduals(lm(y ~ x, data = dat))
+test <- testTemporalAutocorrelation(res, time = ~time)
+```
+
+- `testTemporalAutocorrelation()`: Durbin-Watson test, below 2: positive autocorrelation
+- Tests only neighboring time steps: look at the ACF as well
+
+## Space and phylogeny {.smaller}
+
+```{r spacePhylogeny, fig.width = 10, fig.height = 4.5}
+set.seed(5)
+# errors with a given correlation matrix
+correlated <- function(C) as.numeric(t(chol(C)) %*% rnorm(nrow(C)))
+residualColor <- function(res) hcl.colors(11, "Blue-Red", rev = TRUE)[cut(residuals(res), 0:11 / 11, include.lowest = TRUE)]
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+space <- data.frame(lon = runif(150), lat = runif(150), x = runif(150))
+space$y <- space$x + correlated(exp(-3 * as.matrix(dist(space[, 1:2])))) + rnorm(150, sd = 0.3)
+res <- simulateResiduals(lm(y ~ x, data = space))
+moran <- testSpatialAutocorrelation(res, x = ~lon, y = ~lat, plot = FALSE)
+plot(space$lon, space$lat, pch = 16, cex = 1.5, col = residualColor(res), xlab = "x coordinate",
+     ylab = "y coordinate", main = sprintf("Space: Moran's I = %.2f, p < 0.01", moran$statistic["observed"]))
+stopifnot(moran$p.value < 0.01)
+
+tree <- ape::rcoal(50)
+species <- data.frame(x = runif(50))
+species$y <- species$x + correlated(ape::vcv(tree, corr = TRUE))
+res <- simulateResiduals(lm(y ~ x, data = species))
+moran <- testPhylogeneticAutocorrelation(res, tree = tree)
+ape::plot.phylo(tree, show.tip.label = FALSE, x.lim = c(0, 1.1) * max(ape::node.depth.edgelength(tree)),
+                main = sprintf("Phylogeny: Moran's I = %.2f, p < 0.01", moran$statistic["observed"]))
+ape::tiplabels(pch = 16, col = residualColor(res), offset = 0.04 * max(ape::node.depth.edgelength(tree)))
+stopifnot(moran$p.value < 0.01)
+```
+
+- Residuals: red close to 0, blue close to 1; neighbors and related species are similar
+
+## Tests for autocorrelation {.smaller}
+
+| Dependence | Function | Needs |
+|:--|:--|:--|
+| Time | `testTemporalAutocorrelation(res, time = ~time)` | one residual per time |
+| Space | `testSpatialAutocorrelation(res, x = ~lon, y = ~lat)` | one residual per location |
+| Phylogeny | `testPhylogeneticAutocorrelation(res, tree = tree)` | one residual per species, in the order of `tree$tip.label` |
+| Any distance | `testSpatialAutocorrelation(res, distMat = D)` | matrix in the order of the residuals |
+
+: {tbl-colwidths="[15,50,35]"}
+
+- Several observations per time or place: first `recalculateResiduals(res, group = ~time)`
+- For models **without** a correlation structure; with a structure: session 4
+
+## Missing predictor or structure?
+
+1. Plot the residuals against all predictors, also against time and coordinates
+2. Predictor or trend missing: add it
+3. Autocorrelation remains: add a random effect or correlation structure
+
+A correlation structure on top of a wrong mean absorbs the misfit: the test is satisfied, but the predictor is still missing
+
+## Exercise 2: plants in space (20 min) {.smaller}
+
+- Instructions: document of session 2
+- Does nitrogen increase plant growth? The p-value is small and `plot(res)` looks perfect
+- Is the conclusion correct?

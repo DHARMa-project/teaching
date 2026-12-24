@@ -1,5 +1,5 @@
 ---
-title: "Session 2: Quantile vs. standard residuals in LMs and LMMs"
+title: "Session 2: LMs and LMMs"
 ---
 
 ## Slides
@@ -11,43 +11,217 @@ title: "Session 2: Quantile vs. standard residuals in LMs and LMMs"
 ## Goals
 
 - Relate quantile residuals to the familiar residual plots of linear models
-- Recognize misfit, heteroscedasticity and autocorrelation
-- Know the usual solutions
+- Recognize misfit, heteroscedasticity and non-independence, and know what they do to your results
+- Distinguish a missing predictor from a missing correlation structure
 
-## LM: standard and quantile residuals
+## Summary
 
-- Standard plots: `plot(lm)`, DHARMa: `plot(simulateResiduals(lm))`
-- Same model, same data: what looks the same, what differs?
-- Standard residuals: normal around 0; quantile residuals: uniform around 0.5
-- Standard plots work well for LMs; what quantile residuals add is one scale for all model types
+**Standard and quantile residuals**
 
-## LMM: which residuals?
+- LM: the quantile residual is the position of the standardized residual in the normal distribution; both contain the same information
+- `residuals(res, quantileFunction = qnorm)` transforms quantile residuals to the normal scale
+- DHARMa does not measure influence: use `plot(lm)` or Cook's distance for this
+- LMM: the default residuals check the residual error; check the distribution of the random effects separately (`ranef()`)
 
-- Several levels of variation: random effects and residual error
-- Residuals with or without the random effects (details in session 3)
-- Check the distribution of the random effects separately
+**Misfit**
 
-## Problem 1: misfit
+- Pattern: the quantile lines move together (curve, shift). A missing interaction can look like heteroscedasticity
+- Solutions: missing predictor, nonlinear effect, interaction, transformation
 
-- Missing predictor, missing quadratic effect or interaction
-- Pattern: curve in residuals vs. predictor
-- Solutions: add the term, transform, use a GAM
+**Heteroscedasticity**
 
-## Problem 2: heteroscedasticity
+- Pattern: the distance between the quantile lines changes with a predictor
+- Consequence: wrong standard errors, too small or too large
+- Solutions: model the variance (`dispformula` in glmmTMB), transformation
 
-- Pattern: spread of the residuals changes with a predictor
-- Consequence: wrong standard errors and p-values
-- Solutions: model the variance (e.g. `dispformula` in glmmTMB), transform
+**Non-independence**
 
-## Problem 3: autocorrelation (short)
-
-- Grouped, temporal, spatial, phylogenetic
-- Groups: residuals against the grouping variable with `plotResiduals()`
-- Tests: `testTemporalAutocorrelation()`, `testSpatialAutocorrelation()`, `testPhylogeneticAutocorrelation()`
+- Groups: `plotResiduals(res, form = ~group)`; time, space, phylogeny: `testTemporalAutocorrelation()`, `testSpatialAutocorrelation()`, `testPhylogeneticAutocorrelation()`
+- One residual per time, location or species: aggregate with `recalculateResiduals()` if necessary
 - Consequence: usually too small standard errors
-- Solutions: random effects, correlation structures
-- More in session 4
+- First look for a missing predictor, then add a random effect or a correlation structure
 
-## Exercise
+```{r setup, message = FALSE}
+library(DHARMa)
+library(glmmTMB)
+stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion("DHARMa") >= "0.6.0")
+```
 
-- Three data sets, one problem each: find it, fix it, check again
+## Exercise 1: insects (20 min)
+
+[`Insects.csv`](data/Insects.csv) (simulated data) contains the biomass of insects in three habitats and three nutrient treatments. The samples were collected by 12 observers. Question: does the treatment effect depend on the habitat?
+
+```{r exercise1}
+#| eval: false
+Insects <- read.csv("https://dharma-project.github.io/teaching/workshops/2027-isec-merida/data/Insects.csv",
+                    stringsAsFactors = TRUE)
+```
+
+```{r exercise1local}
+#| include: false
+Insects <- read.csv("data/Insects.csv", stringsAsFactors = TRUE)
+```
+
+```{r exercise1fit}
+fit1 <- lm(biomass ~ habitat * treatment + temp + elevation, data = Insects)
+```
+
+1. Compare `plot(fit1)` with `plot(simulateResiduals(fit1))`. Which problem do you suspect?
+2. Plot the residuals against all variables of the data set, also those not in the model. Which variable causes the problem?
+3. Correct the model with `glmmTMB()` and its argument `dispformula`, and check it again. Is anything left?
+4. Compare the standard errors of the first and the last model, separately for forest and grassland. Which conclusions would have changed?
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+**1. Standard and quantile residuals**
+
+```{r insects1, fig.width = 9, fig.height = 2.8}
+par(mfrow = c(1, 4), mar = c(4, 4, 2, 1))
+plot(fit1)
+```
+
+```{r insects2, fig.width = 9, fig.height = 4.5}
+res1 <- simulateResiduals(fit1)
+plot(res1)
+```
+
+- Both QQ plots show heavy tails; the plots against the predicted values do not show where they come from
+- Wrong conclusion: "the errors are not normally distributed, use another distribution or a rank test"
+
+**2. Residuals against the variables**
+
+```{r insects3, fig.width = 9, fig.height = 4.5}
+par(mfrow = c(1, 2))
+plotResiduals(res1, form = Insects$habitat, xlab = "habitat")
+plotResiduals(res1, form = Insects$treatment, xlab = "treatment")
+tapply(residuals(fit1), Insects$habitat, sd)
+```
+
+- The variance is large in grassland and small in forest. The mixture of three normal distributions looks like one distribution with heavy tails
+- The KS tests are significant within the treatments as well, because every treatment contains the three habitats: a significant test for one variable does not mean that this variable is the cause
+
+**3. Variance per habitat, then observer**
+
+```{r insects4, fig.width = 9, fig.height = 9}
+fit2 <- glmmTMB(biomass ~ habitat * treatment + temp + elevation, dispformula = ~habitat, data = Insects)
+fit3 <- update(fit2, . ~ . + (1 | observer))
+res2 <- simulateResiduals(fit2)
+res3 <- simulateResiduals(fit3)
+
+par(mfrow = c(2, 2))
+plotResiduals(res2, form = Insects$habitat, xlab = "habitat", main = "dispformula")
+plotResiduals(res1, form = Insects$observer, xlab = "observer", main = "lm")
+plotResiduals(res2, form = Insects$observer, xlab = "observer", main = "dispformula")
+plotResiduals(res3, form = Insects$observer, xlab = "observer", main = "dispformula + observer")
+```
+
+- The variance model solves the first problem, but not the second one: the observers differ in their mean. The random effect solves it
+- `plot(res2)` shows no problem at all: a missing random effect is visible only against the grouping variable
+
+**4. Consequences**
+
+```{r insects5}
+standardErrors <- cbind(lm = summary(fit1)$coefficients[, "Std. Error"],
+                        final = summary(fit3)$coefficients$cond[, "Std. Error"])
+round(cbind(standardErrors, ratio = standardErrors[, "final"] / standardErrors[, "lm"]), 4)
+```
+
+- Forest is the reference habitat: the standard errors of its treatment effects were almost three times too large
+- Contrasts with grassland: too small, because the LM averages the variance over all habitats
+- The estimates hardly change. Here, the treatment effects are strong and the main conclusions stay the same; weak effects in forest would have been missed
+:::
+
+## Exercise 2: missing predictor or missing structure? (20 min)
+
+We simulate the growth of plants on 150 plots. Nitrogen and soil moisture were measured on each plot. Both vary smoothly in space.
+
+```{r exercise2}
+set.seed(10)
+smoothField <- function(coords, range = 0.25) {
+  C <- exp(-(as.matrix(dist(coords)) / range)^2) + diag(1e-6, nrow(coords))
+  as.numeric(t(chol(C)) %*% rnorm(nrow(coords)))
+}
+simulatePlants <- function(n = 150) {
+  plants <- data.frame(lon = runif(n), lat = runif(n))
+  plants$moisture <- smoothField(plants[, c("lon", "lat")])
+  plants$nitrogen <- smoothField(plants[, c("lon", "lat")])
+  plants$growth <- 10 + 1.5 * plants$moisture + rnorm(n)   # nitrogen has no effect
+  plants
+}
+plants <- simulatePlants()
+
+fit1 <- lm(growth ~ nitrogen, data = plants)
+summary(fit1)$coefficients
+```
+
+1. Check `fit1` with `plot(simulateResiduals(fit1))`. Would you publish the effect of nitrogen?
+2. Test for spatial autocorrelation. What does the result mean for the p-value of nitrogen?
+3. Find the missing predictor with the residuals, add it, and check again. What happens to the effect of nitrogen?
+4. Suppose nobody had measured the moisture. Fit a spatial correlation structure instead and compare the effect of nitrogen in the three models:
+
+```{r exercise2spatial}
+#| eval: false
+plants$pos <- numFactor(plants$lon, plants$lat)
+plants$all <- factor(1)
+fit3 <- glmmTMB(growth ~ nitrogen + exp(pos + 0 | all), data = plants)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+**1. and 2. Standard plot and spatial test**
+
+```{r plants1, fig.width = 9, fig.height = 4.5}
+res1 <- simulateResiduals(fit1)
+plot(res1)
+```
+
+```{r plants2, fig.width = 5, fig.height = 4.5}
+testSpatialAutocorrelation(res1, x = ~lon, y = ~lat)
+```
+
+- The standard plot shows no significant problem, because it does not use the coordinates
+- Strong spatial autocorrelation: 150 plots contain much less information than 150 independent observations, so the p-value of nitrogen is too small
+
+**3. Missing predictor**
+
+```{r plants3, fig.width = 9, fig.height = 4.5}
+fit2 <- lm(growth ~ nitrogen + moisture, data = plants)
+res2 <- simulateResiduals(fit2)
+par(mfrow = c(1, 2))
+plotResiduals(res1, form = plants$moisture, xlab = "moisture", main = "without moisture")
+plotResiduals(res2, form = plants$moisture, xlab = "moisture", main = "with moisture")
+testSpatialAutocorrelation(res2, x = ~lon, y = ~lat, plot = FALSE)$p.value
+```
+
+- Moisture explains the pattern; no autocorrelation is left, so no correlation structure is needed
+
+**4. Three models**
+
+```{r plants4}
+plants$pos <- numFactor(plants$lon, plants$lat)
+plants$all <- factor(1)
+fit3 <- glmmTMB(growth ~ nitrogen + exp(pos + 0 | all), data = plants)
+rbind(lm = summary(fit1)$coefficients["nitrogen", ],
+      moisture = summary(fit2)$coefficients["nitrogen", ],
+      spatial = summary(fit3)$coefficients$cond["nitrogen", ])
+```
+
+- The effect of nitrogen was an artifact: two smooth variables are often correlated by chance
+- The spatial model corrects the p-value as well, but with a larger standard error than the model with moisture, and it does not tell you that moisture is the cause
+- Use the structure for what remains after the predictors, not instead of them. How to check `fit3` with DHARMa: session 4
+
+How often does the first model find an effect that does not exist?
+
+```{r plantsFalsePositives}
+set.seed(1)
+pValues <- replicate(200, summary(lm(growth ~ nitrogen, data = simulatePlants()))$coefficients["nitrogen", 4])
+mean(pValues < 0.05)
+```
+:::
+
+## References
+
+- `vignette("DHARMa", package = "DHARMa")`, sections on heteroscedasticity, missing predictors and residual correlation structures
+- Brooks, M. E., Kristensen, K., van Benthem, K. J., Magnusson, A., Berg, C. W., Nielsen, A., Skaug, H. J., Mächler, M., & Bolker, B. M. (2017). glmmTMB balances speed and flexibility among packages for zero-inflated generalized linear mixed modeling. *The R Journal* 9, 378-400. <https://doi.org/10.32614/RJ-2017-066>
