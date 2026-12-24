@@ -49,7 +49,7 @@ stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion
 
 ## Exercise 1: insects (20 min)
 
-[`Insects.csv`](data/Insects.csv) (simulated data) contains the biomass of insects in three habitats and three nutrient treatments. The samples were collected by 12 observers. Question: does the treatment effect depend on the habitat?
+[`Insects.csv`](data/Insects.csv) (example data) contains the biomass of insects in three habitats and three nutrient treatments. The samples were collected by 12 observers. Question: does the treatment effect depend on the habitat?
 
 ```{r exercise1}
 #| eval: false

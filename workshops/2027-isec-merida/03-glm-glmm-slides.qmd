@@ -19,7 +19,7 @@ pText <- function(p) if (p < 0.01) "p < 0.01" else sprintf("p = %.2f", p)
 
 ## Two ways to simulate from a GLMM {.smaller}
 
-```{r twoWays, fig.width = 10, fig.height = 4.2}
+```{r twoWays, fig.width = 8, fig.height = 2.9}
 set.seed(2)
 dat <- data.frame(group = gl(20, 10), x = runif(200, -1, 1))
 dat$y <- rpois(200, exp(1 + dat$x + rnorm(20)[dat$group]))
@@ -29,18 +29,18 @@ par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
 for (type in names(types)) {
   sims <- simulateResiduals(fit, n = 1000, simulateREs = types[type])$simulatedResponse[i, ]
   hist(pmin(sims, 80), breaks = 0:41 * 2 - 1, col = "grey80", border = "white", main = type,
-       xlab = "Simulated values of one observation (above 80: set to 80)")
+       xlab = "Simulations of one observation")
   abline(v = dat$y[i], col = "red", lwd = 2)
 }
 ```
 
 - Conditional (default since DHARMa 0.5.0): keep the fitted random effects, simulate only the last level
 - Unconditional (`simulateREs = "unconditional"`): simulate new random effects as well
-- Red: observation from a group with a large random effect
+- Red: observation from a group with a large random effect (last bar: 80 and more)
 
 ## Random effects can hide misfit {.smaller}
 
-```{r hidden, fig.width = 10, fig.height = 4}
+```{r hidden, fig.width = 8, fig.height = 3.1}
 set.seed(1)
 dat <- data.frame(site = gl(50, 10), elevation = rep(runif(50, -1, 1), each = 10))
 dat$y <- rpois(500, exp(2 - 2 * dat$elevation^2 + rnorm(50, sd = 0.3)[dat$site]))
@@ -48,16 +48,16 @@ fit <- glmer(y ~ elevation + (1 | site), family = poisson, data = dat)
 unconditional <- simulateResiduals(fit, simulateREs = "unconditional")
 res <- list("Conditional" = simulateResiduals(fit), "Unconditional" = unconditional,
             "Unconditional, one per site" = recalculateResiduals(unconditional, group = ~site))
-par(mfrow = c(1, 3), cex = 0.8)
+par(mfrow = c(1, 3), mar = c(4, 4, 3, 1), cex = 0.8)
 for (name in names(res)) plotResiduals(res[[name]], form = ~elevation, main = name)
 ```
 
 - Missing: quadratic effect of a predictor that is constant within sites; the random effects absorb it
-- Test such predictors with one residual per site: `recalculateResiduals(res, group = ~site)`. Residuals of the same site are not independent: with all of them, the test often rejects correct models
+- Use one residual per site, `recalculateResiduals(res, group = ~site)`: residuals of a site are not independent, so tests with all of them often reject correct models
 
 ## Dispersion: use conditional {.smaller}
 
-```{r dispersionPower, fig.width = 10, fig.height = 4.5}
+```{r dispersionPower, fig.width = 8, fig.height = 3.4}
 set.seed(1)
 dat <- createData(sampleSize = 200, intercept = 1, overdispersion = 0.6,
                   randomEffectVariance = 1, family = poisson())
@@ -71,18 +71,18 @@ for (type in names(types)) {
   simulated <- apply(res$simulatedResponse - center, 2, var)
   observed <- var(res$observedResponse - center)
   hist(simulated, breaks = 30, xlim = range(0, simulated, observed), col = "grey80", border = "white",
-       xlab = "Residual variance (grey: simulated, red: observed)",
-       main = sprintf("%s: dispersion %.1f, %s", type, test$statistic, pText(test$p.value)))
+       xlab = "Residual variance",
+       main = sprintf("%s:\ndispersion %.1f, %s", type, test$statistic, pText(test$p.value)))
   abline(v = observed, col = "red", lwd = 2)
 }
 ```
 
-- Same overdispersed data, same model
+- Same overdispersed data, same model (grey: simulated, red: observed)
 - New random effects add variance to the simulations and hide the overdispersion
 
 ## A correct model can look wrong {.smaller}
 
-```{r correctModels, fig.width = 10, fig.height = 4.2}
+```{r correctModels, fig.width = 8, fig.height = 2.9}
 par(mfrow = c(1, 3), mar = c(4, 4, 3, 1), cex = 0.9)
 histogram <- function(numGroups, type) {
   set.seed(1)
@@ -98,9 +98,9 @@ histogram(1000, "Unconditional")
 histogram(10, "Unconditional")
 ```
 
-- Conditional, few observations per group: fitted random effects follow the data, residuals concentrate around 0.5
-- Unconditional, few groups: residuals of a group are correlated; the tests assume independence
-- Uniformity test, 300 observations: rejects about 40 % (conditional, 100 groups of 3) and 50 % (unconditional, 10 groups of 30) of the correct models
+- Conditional, small groups: random effects follow the data, residuals around 0.5
+- Unconditional, few groups: residuals of a group are correlated
+- Uniformity test (n = 300) rejects about 40 % (conditional, 100 groups of 3) and 50 % (unconditional, 10 groups of 30) of the correct models
 
 ## Which one for which question? {.smaller}
 
@@ -120,7 +120,7 @@ histogram(10, "Unconditional")
 
 ## Overdispersion and underdispersion {.smaller}
 
-```{r patterns, fig.width = 10, fig.height = 4.5}
+```{r patterns, fig.width = 8, fig.height = 3.5}
 set.seed(1)
 x <- runif(1000, -1, 1)
 mu <- exp(1.5 + x)
@@ -141,7 +141,7 @@ for (name in names(responses)) {
 
 ## Why does it matter? {.smaller}
 
-```{r consequences, fig.width = 10, fig.height = 4.2}
+```{r consequences, fig.width = 8, fig.height = 3.5}
 set.seed(1)
 pValues <- replicate(1000, {
   x <- runif(100)   # no effect on the response
@@ -161,28 +161,28 @@ for (i in 1:3)
 
 ## Dispersion: problem or symptom? {.smaller}
 
-```{r symptom, fig.width = 10, fig.height = 4}
+```{r symptom, fig.width = 8, fig.height = 3.1}
 set.seed(8)
 x <- runif(300, -1, 1)
 z <- runif(300, -1, 1)
 responses <- list("Missing predictor z" = rpois(300, exp(1.5 + x + z)),
                   "Zero-inflation" = rpois(300, exp(1.5 + x)) * rbinom(300, 1, 0.8),
                   "Negative binomial data" = rnbinom(300, mu = exp(1.5 + x), size = 3))
-par(mfrow = c(1, 3), cex = 0.8)
+par(mfrow = c(1, 3), mar = c(4, 4, 4, 1), cex = 0.8)
 for (name in names(responses)) {
   res <- simulateResiduals(glm(responses[[name]] ~ x, family = poisson))
   dispersion <- testDispersion(res, plot = FALSE)$statistic
-  plotResiduals(res, form = z, xlab = "z (not in the model)",
+  plotResiduals(res, form = z, xlab = "z",
                 main = sprintf("%s\ndispersion %.1f", name, dispersion))
 }
 ```
 
 - All three are significantly overdispersed; a negative binomial model is the right answer only to the last one
-- Before changing the distribution: residuals against all predictors, also those not in the model
+- First plot the residuals against all predictors, also those not in the model (here z)
 
 ## Many zeros are not zero-inflation {.smaller}
 
-```{r zeros, fig.width = 10, fig.height = 4.5}
+```{r zeros, fig.width = 8, fig.height = 3.3}
 set.seed(1)
 x <- runif(300, -1, 1)
 responses <- list(rpois(300, exp(-1 + x)), rpois(300, exp(2 + x)) * rbinom(300, 1, 0.85))
@@ -191,14 +191,14 @@ for (y in responses) {
   res <- simulateResiduals(glm(y ~ x, family = poisson))
   zeros <- colSums(res$simulatedResponse == 0)
   hist(zeros, breaks = 20, xlim = range(zeros, sum(y == 0)), col = "grey80", border = "white",
-       xlab = "Number of zeros (grey: simulated, red: observed)",
-       main = sprintf("%.0f %% zeros, testZeroInflation(): %s", 100 * mean(y == 0),
+       xlab = "Number of zeros",
+       main = sprintf("%.0f %% zeros:\ntestZeroInflation(), %s", 100 * mean(y == 0),
                       pText(testZeroInflation(res, plot = FALSE)$p.value)))
   abline(v = sum(y == 0), col = "red", lwd = 2)
 }
 ```
 
-- The question is: more zeros than the fitted model expects?
+- More zeros (red) than the fitted model expects (grey)?
 - Overdispersion also creates zeros: compare a negative binomial and a zero-inflated model
 
 ## What to fix first?
@@ -219,24 +219,25 @@ Check again after every step: one problem can create or hide another
 
 ## 0/1 data: group the residuals {.smaller}
 
-```{r binary, fig.width = 10, fig.height = 4}
+```{r binary, fig.width = 8, fig.height = 3.0}
 set.seed(2)
 dat <- data.frame(x = runif(600, -1, 1), z = runif(600, -1, 1))
 dat$y <- rbinom(600, 1, plogis(dat$x + 2 * dat$z))
 res <- simulateResiduals(glm(y ~ x, family = binomial, data = dat))
 random <- recalculateResiduals(res, group = rep(1:60, 10))
 byZ <- recalculateResiduals(res, group = cut(dat$z, 60))
-par(mfrow = c(1, 3), cex = 0.8)
-plotQQunif(res, main = "Single observations")
-plotQQunif(random, main = "Random groups of 10")
-plotQQunif(byZ, main = "Grouped by the missing predictor")
+par(mfrow = c(1, 3), mar = c(4, 4, 4, 1), cex = 0.9)
+grouped <- list("Single observations" = res, "Random groups of 10" = random, "Groups of similar z" = byZ)
+for (name in names(grouped))
+  plotQQunif(grouped[[name]], testUniformity = FALSE, testOutliers = FALSE, testDispersion = FALSE,
+             main = sprintf("%s:\nKS test %s", name, pText(testUniformity(grouped[[name]], plot = FALSE)$p.value)))
 ```
 
 - 0/1 observations are always Bernoulli distributed: their distribution does not show a wrong probability
 - `recalculateResiduals(res, group = ...)`: sums per group behave like *k*/*n* data
-- Group by something related to the misfit: random effect, space, bins of a predictor
+- Group by something related to the misfit: random effect, space, a predictor (here z)
 
-## Exercise 2: hidden misfit (20 min)
+## Exercise 2: hidden misfit (20 min) {.smaller}
 
 - Instructions: document of session 3
 - 0/1 data, GLMM with site as random effect
