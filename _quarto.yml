@@ -11,7 +11,20 @@ website:
   navbar:
     left:
       - text: Workshops
-        href: workshops/index.qmd
+        menu:
+          - text: "All workshops"
+            href: workshops/index.qmd
+          - text: "---"
+          - text: "Mérida 2027 (ISEC)"
+            href: workshops/2027-isec-merida/index.qmd
+          - text: "Odense 2026 (NSO-GfÖ)"
+            href: workshops/2026-gfoe-odense/index.qmd
+          - text: "Sylt 2026 (YoMos)"
+            href: workshops/2026-yomos-sylt/index.qmd
+          - text: "Giessen 2025 (JLU)"
+            href: workshops/2025-jlu-giessen/index.qmd
+          - text: "Rio de Janeiro 2025 (UFRJ)"
+            href: workshops/2025-ufrj-rio/index.qmd
       - text: Lectures
         href: lectures/index.qmd
     right:
@@ -20,16 +33,47 @@ website:
       - icon: github
         href: https://github.com/DHARMa-project/teaching
         aria-label: GitHub repository
+  page-navigation: true
   sidebar:
     - id: isec2027
-      title: "ISEC 2027, Mérida"
       contents:
-        - text: Overview
-          href: workshops/2027-isec-merida/index.qmd
-        - workshops/2027-isec-merida/01-quantile-residuals.qmd
-        - workshops/2027-isec-merida/02-lm-lmm.qmd
-        - workshops/2027-isec-merida/03-glm-glmm.qmd
-        - workshops/2027-isec-merida/04-advanced-topics.qmd
+        - text: "← All workshops"
+          href: workshops/index.qmd
+        - text: "---"
+        - section: "ISEC 2027, Mérida"
+          contents:
+            - text: "Overview and program"
+              href: workshops/2027-isec-merida/index.qmd
+            - text: "Session 1: Quantile residuals"
+              href: workshops/2027-isec-merida/01-quantile-residuals.qmd
+            - text: "Session 2: LMs and LMMs"
+              href: workshops/2027-isec-merida/02-lm-lmm.qmd
+            - text: "Session 3: GLMs and GLMMs"
+              href: workshops/2027-isec-merida/03-glm-glmm.qmd
+            - text: "Session 4: Correlation and Bayes"
+              href: workshops/2027-isec-merida/04-advanced-topics.qmd
+    - id: lectures
+      contents:
+        - text: "← All lectures"
+          href: lectures/index.qmd
+        - text: "---"
+        - text: "Dispersion problems (GfÖ 2025)"
+          href: lectures/2025-gfoe-dispersion/index.qmd
+    - id: earlier
+      contents:
+        - text: "← All workshops"
+          href: workshops/index.qmd
+        - text: "---"
+        - section: "Earlier workshops"
+          contents:
+            - text: "Odense 2026 (NSO-GfÖ)"
+              href: workshops/2026-gfoe-odense/index.qmd
+            - text: "Sylt 2026 (YoMos)"
+              href: workshops/2026-yomos-sylt/index.qmd
+            - text: "Giessen 2025 (JLU)"
+              href: workshops/2025-jlu-giessen/index.qmd
+            - text: "Rio de Janeiro 2025 (UFRJ)"
+              href: workshops/2025-ufrj-rio/index.qmd
 
 format:
   html:

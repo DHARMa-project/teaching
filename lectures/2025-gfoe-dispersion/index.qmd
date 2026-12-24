@@ -9,6 +9,8 @@ author:
 date: 2025-01-01   # only the year is shown
 date-format: "YYYY"
 toc: false
+language:
+  title-block-author-plural: "Speakers"
 ---
 
 ::: {.callout-note}

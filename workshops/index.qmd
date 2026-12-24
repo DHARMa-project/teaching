@@ -1,6 +1,7 @@
 ---
 title: "Workshops"
 toc: false
+sidebar: false
 listing:
   contents: "*/index.qmd"
   sort: "date desc"
