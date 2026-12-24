@@ -1,0 +1,45 @@
+---
+title: "GLMs and GLMMs"
+subtitle: "DHARMa workshop, ISEC 2027, Mérida"
+format:
+  revealjs:
+    theme: [default, ../../theme.scss]
+---
+
+## Conditional or unconditional?
+
+- Conditional: keep the fitted random effects (default)
+- Unconditional: simulate them as well
+- What can each of them detect?
+
+## When to use which
+
+- Dispersion: conditional
+- Whole model structure: unconditional
+- Best: look at both
+
+## Overdispersion
+
+- Too many residuals near 0 and 1
+- p-values too small
+
+## Underdispersion
+
+- Too many residuals around 0.5
+- Loss of power
+
+## Zero-inflation
+
+- More zeros than the model expects
+- Many zeros alone are no problem
+
+## What to fix first
+
+- Misfit
+- Then dispersion
+- Then zero-inflation
+- Check again after every step
+
+## Exercise
+
+- Owl data: from Poisson to a better model

@@ -1,0 +1,48 @@
+---
+title: "Session 3: GLMs and GLMMs"
+---
+
+## Slides
+
+<iframe class="slides-frame" src="03-glm-glmm-slides.html" title="Slides" allowfullscreen></iframe>
+
+[Open the slides in full screen](03-glm-glmm-slides.qmd){target="_blank"}
+
+## Goals
+
+- Choose between conditional and unconditional simulations
+- Recognize over/underdispersion and zero-inflation
+- Know in which order to solve problems
+
+## Conditional or unconditional?
+
+- Conditional: random effects fixed at the fitted values, only the last level is simulated (DHARMa default since 0.5.0)
+- Unconditional: random effects are simulated as well (`simulateREs = "unconditional"`)
+- Conditional: more sensitive for dispersion, but random effects can hide misfit
+- Unconditional: checks the whole model structure, but has less power for dispersion problems
+- Recommendation: check both; dispersion with conditional simulations
+
+## Overdispersion and underdispersion
+
+- Mostly in families with fixed dispersion: Poisson, binomial (k/n)
+- Overdispersion: too many residuals near 0 and 1; confidence intervals too narrow, p-values too small
+- Underdispersion: too many residuals around 0.5; loss of power
+- Test: `testDispersion()`
+- First look for misfit, then change the distribution (e.g. negative binomial) or add an observation-level random effect
+
+## Zero-inflation
+
+- More zeros than the fitted model expects; many zeros alone are no problem
+- Test: `testZeroInflation()`, other summaries: `testGeneric()`
+- Can look like overdispersion and vice versa: compare models
+- Solutions: missing predictors, negative binomial, zero-inflated model
+
+## Binomial data
+
+- 0/1 data: residuals show little for single observations, group them with `recalculateResiduals()`
+- k/n data: dispersion can be checked directly
+
+## Exercise
+
+- Owl data: start with a Poisson GLMM and improve it step by step
+- Compare conditional and unconditional residuals of the same model

@@ -1,0 +1,141 @@
+---
+title: "Randomized quantile residuals"
+subtitle: "DHARMa workshop, ISEC 2027, Mérida"
+format:
+  revealjs:
+    theme: [default, ../../theme.scss]
+execute:
+  echo: false
+  message: false
+---
+
+```{r setup}
+library(DHARMa)
+stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion("DHARMa") >= "0.6.0")
+
+# two Poisson GLMMs: A lacks the quadratic effect, B is correct
+fitExample <- function(quadraticEffect) {
+  set.seed(3)
+  dat <- createData(sampleSize = 250, quadraticFixedEffects = quadraticEffect,
+                    family = poisson())
+  lme4::glmer(observedResponse ~ Environment1 + (1 | group),
+              family = poisson, data = dat)
+}
+fitA <- fitExample(-2)
+fitB <- fitExample(0)
+```
+
+## Which model is correct? {.smaller}
+
+Model A
+
+```{r conventionalA, fig.width = 10, fig.height = 2.3}
+plotConventionalResiduals(fitA)
+```
+
+Model B
+
+```{r conventionalB, fig.width = 10, fig.height = 2.3}
+plotConventionalResiduals(fitB)
+```
+
+## Correct model, known mean {.smaller}
+
+```{r residualTypes, fig.width = 10, fig.height = 5}
+set.seed(1)
+par(mfrow = c(2, 3), mar = c(4, 4, 2, 1))
+for (mu in c(1, 20)) {
+  y <- rpois(5000, mu)
+  pearson <- (y - mu) / sqrt(mu)
+  deviance <- sign(y - mu) * sqrt(2 * (ifelse(y > 0, y * log(y / mu), 0) - (y - mu)))
+  rqr <- runif(length(y), ppois(y - 1, mu), ppois(y, mu))
+  plot(ecdf(pearson), do.points = FALSE, verticals = TRUE, xlim = c(-4, 4),
+       main = paste("Pearson, mean", mu), xlab = "Residual", ylab = "Distribution function")
+  curve(pnorm(x), add = TRUE, col = "blue", lwd = 2)
+  plot(ecdf(deviance), do.points = FALSE, verticals = TRUE, xlim = c(-4, 4),
+       main = paste("Deviance, mean", mu), xlab = "Residual", ylab = "Distribution function")
+  curve(pnorm(x), add = TRUE, col = "blue", lwd = 2)
+  plot(ecdf(rqr), do.points = FALSE, verticals = TRUE, lwd = 4,
+       main = paste("Randomized quantile, mean", mu), xlab = "Residual", ylab = "Distribution function")
+  abline(0, 1, col = "blue", lwd = 2)
+}
+```
+
+- Blue: reference distribution (normal, or uniform for the quantile residuals)
+- Pearson and deviance: discrete steps, which change with the mean
+
+## Quantile residuals {.smaller}
+
+```{r construction, fig.width = 10, fig.height = 4}
+set.seed(1)
+par(mfrow = c(1, 3), mar = c(4, 4, 2, 1), cex = 0.9)
+plot(stepfun(0:7, c(0, ppois(0:7, 2))), do.points = FALSE, xlim = c(-0.5, 7),
+     main = "Observation y = 2, mean 2", xlab = "y", ylab = "F(y)")
+segments(2, ppois(1, 2), 2, ppois(2, 2), col = "red", lwd = 5)
+x <- runif(1000)
+mu <- exp(0.5 + x)
+y <- rpois(1000, mu)
+plot(x, (ppois(y - 1, mu) + ppois(y, mu)) / 2, pch = 16, cex = 0.4, ylim = c(0, 1),
+     main = "Middle of the jump", xlab = "Predictor", ylab = "Residual")
+plot(x, runif(1000, ppois(y - 1, mu), ppois(y, mu)), pch = 16, cex = 0.4, ylim = c(0, 1),
+     main = "Random position in the jump", xlab = "Predictor", ylab = "Residual")
+```
+
+- Residual = position of the observation in its fitted distribution
+- Discrete data: draw a random position within the jump
+- Dunn & Smyth (1996) transform the result to normal residuals, DHARMa keeps the uniform scale
+
+## GLMMs: simulate the distribution {.smaller}
+
+```{r rank, fig.width = 10, fig.height = 4}
+sims <- c(0, 1, 1, 2, 2, 3, 3, 3, 5)
+obs <- 3
+par(mar = c(4, 4, 1, 1))
+plot(NA, xlim = c(-0.5, 6), ylim = c(0, 1), las = 1, xlab = "Simulated values (triangles), observed value (red)",
+     ylab = "Residual")
+abline(h = 0:10 / 10, col = "grey80")
+rect(obs - 0.15, sum(sims < obs) / 10, obs + 0.15, (sum(sims <= obs) + 1) / 10,
+     col = "lightblue", border = "dodgerblue4")
+abline(v = obs, col = "red", lwd = 2)
+points(sims, ave(sims, sims, FUN = seq_along) / 20 - 0.05, pch = 17)
+text(3.3, 0.7, "5 smaller, 3 equal: residual = (5 + 4 U) / 10", adj = 0)
+```
+
+- *k* of *nSim* simulations smaller, *t* equal: residual = (*k* + *U* (*t* + 1)) / (*nSim* + 1), *U* uniform
+- Correct model, known parameters and random effects: exactly uniform for any response distribution
+
+## Exercise 1 (15 min)
+
+- Instructions: document of session 1
+- Calculate the residuals of a Poisson GLM yourself
+- Compare them with `simulateResiduals()`
+
+## The DHARMa plot: model A {.smaller}
+
+```{r dharmaA, fig.width = 10, fig.height = 5}
+plot(simulateResiduals(fitA))
+```
+
+- Left: QQ plot with uniformity, dispersion and outlier test
+- Right: residuals vs. predicted values with quantile test; stars: outside all simulations
+
+## The DHARMa plot: model B
+
+```{r dharmaB, fig.width = 10, fig.height = 5}
+plot(simulateResiduals(fitB))
+```
+
+## Exercise 2 (20 min)
+
+- Instructions: document of session 1
+- What changes when the parameters are estimated?
+- Which test detects which problem?
+
+## What to remember
+
+- Same reference distribution for all models: uniform
+- Estimated parameters: only approximately uniform
+    - Few parameters: the uniformity test is conservative
+    - Many groups with few observations: it can reject a correct model (session 3)
+- A significant dispersion test can come from a wrong mean: look at the pattern first
+- No pattern is no proof; significant is not the same as important

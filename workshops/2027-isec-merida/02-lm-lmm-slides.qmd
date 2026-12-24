@@ -1,0 +1,43 @@
+---
+title: "Quantile vs. standard residuals in LMs and LMMs"
+subtitle: "DHARMa workshop, ISEC 2027, Mérida"
+format:
+  revealjs:
+    theme: [default, ../../theme.scss]
+---
+
+## Same model, two residual plots
+
+- `plot(lm)` and `plot(simulateResiduals(lm))`
+- What looks the same? What differs?
+
+## Two scales
+
+- Standard: normal around 0
+- Quantile: uniform around 0.5
+- One scale for all model types
+
+## LMMs
+
+- Random effects and residual error
+- Which level do we check?
+
+## Misfit
+
+- Curve in residuals vs. predictor
+- Add the term, transform, GAM
+
+## Heteroscedasticity
+
+- Spread changes with a predictor
+- Model the variance
+
+## Autocorrelation
+
+- Groups, time, space, phylogeny
+- Test, then random effect or correlation structure
+
+## Exercise
+
+- Three data sets, one problem each
+- Find it, fix it, check again

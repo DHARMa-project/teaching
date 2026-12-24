@@ -1,0 +1,41 @@
+project:
+  type: website
+  render:
+    - "*.qmd"
+
+website:
+  title: "DHARMa teaching"
+  site-url: https://dharma-project.github.io/teaching
+  repo-url: https://github.com/DHARMa-project/teaching
+  navbar:
+    left:
+      - text: Workshops
+        href: workshops/index.qmd
+      - text: Lectures
+        href: lectures/index.qmd
+    right:
+      - text: DHARMa package
+        href: https://github.com/florianhartig/DHARMa
+      - icon: github
+        href: https://github.com/DHARMa-project/teaching
+        aria-label: GitHub repository
+  sidebar:
+    - id: isec2027
+      title: "ISEC 2027, Mérida"
+      contents:
+        - text: Overview
+          href: workshops/2027-isec-merida/index.qmd
+        - workshops/2027-isec-merida/01-quantile-residuals.qmd
+        - workshops/2027-isec-merida/02-lm-lmm.qmd
+        - workshops/2027-isec-merida/03-glm-glmm.qmd
+        - workshops/2027-isec-merida/04-advanced-topics.qmd
+
+format:
+  html:
+    theme: [cosmo, theme.scss]
+    toc: true
+
+language:
+  title-block-author-single: "Instructor"
+  title-block-author-plural: "Instructors"
+  title-block-published: "Date"

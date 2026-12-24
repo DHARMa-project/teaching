@@ -1,0 +1,53 @@
+---
+title: "Session 2: Quantile vs. standard residuals in LMs and LMMs"
+---
+
+## Slides
+
+<iframe class="slides-frame" src="02-lm-lmm-slides.html" title="Slides" allowfullscreen></iframe>
+
+[Open the slides in full screen](02-lm-lmm-slides.qmd){target="_blank"}
+
+## Goals
+
+- Relate quantile residuals to the familiar residual plots of linear models
+- Recognize misfit, heteroscedasticity and autocorrelation
+- Know the usual solutions
+
+## LM: standard and quantile residuals
+
+- Standard plots: `plot(lm)`, DHARMa: `plot(simulateResiduals(lm))`
+- Same model, same data: what looks the same, what differs?
+- Standard residuals: normal around 0; quantile residuals: uniform around 0.5
+- Standard plots work well for LMs; what quantile residuals add is one scale for all model types
+
+## LMM: which residuals?
+
+- Several levels of variation: random effects and residual error
+- Residuals with or without the random effects (details in session 3)
+- Check the distribution of the random effects separately
+
+## Problem 1: misfit
+
+- Missing predictor, missing quadratic effect or interaction
+- Pattern: curve in residuals vs. predictor
+- Solutions: add the term, transform, use a GAM
+
+## Problem 2: heteroscedasticity
+
+- Pattern: spread of the residuals changes with a predictor
+- Consequence: wrong standard errors and p-values
+- Solutions: model the variance (e.g. `dispformula` in glmmTMB), transform
+
+## Problem 3: autocorrelation (short)
+
+- Grouped, temporal, spatial, phylogenetic
+- Groups: residuals against the grouping variable with `plotResiduals()`
+- Tests: `testTemporalAutocorrelation()`, `testSpatialAutocorrelation()`, `testPhylogeneticAutocorrelation()`
+- Consequence: usually too small standard errors
+- Solutions: random effects, correlation structures
+- More in session 4
+
+## Exercise
+
+- Three data sets, one problem each: find it, fix it, check again

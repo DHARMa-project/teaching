@@ -1,0 +1,11 @@
+/*-- scss:defaults --*/
+$primary: #1f5a7a;
+$link-color: #1f5a7a;
+$presentation-heading-color: #1f5a7a;
+
+/*-- scss:rules --*/
+.slides-frame {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid #ccc;
+}

@@ -1,0 +1,170 @@
+---
+title: "Session 1: Randomized quantile residuals"
+---
+
+## Slides
+
+<iframe class="slides-frame" src="01-quantile-residuals-slides.html" title="Slides" allowfullscreen></iframe>
+
+[Open the slides in full screen](01-quantile-residuals-slides.qmd){target="_blank"}
+
+## Goals
+
+- Understand how a randomized quantile residual is calculated
+- Read the main DHARMa plot
+- Know what the tests can and cannot detect
+
+## Summary
+
+- Pearson and deviance residuals of counts look irregular even for a correct model, because the data are discrete and their distribution changes with the mean
+- Quantile residual: position of the observation in its fitted distribution, between 0 and 1 ("scaled residual" in the DHARMa help)
+- Discrete data: random position within the jump of the distribution function (Dunn & Smyth 1996)
+- GLMMs and other models without a simple distribution function: simulate from the fitted model and use the rank of the observation among the simulations
+- If *k* of *nSim* simulations are smaller than the observation and *t* are equal to it, the residual is (*k* + *U* (*t* + 1)) / (*nSim* + 1), with *U* uniform between 0 and 1 (since DHARMa 0.6.0)
+- Correct model with known parameters and random effects: residuals are exactly uniform
+
+```{r setup, message = FALSE}
+library(DHARMa)
+stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion("DHARMa") >= "0.6.0")
+```
+
+## Exercise 1: residuals by hand (15 min)
+
+```{r exercise1}
+set.seed(1)
+x <- runif(200, -1, 1)
+y <- rpois(200, exp(1 + x))
+fit <- glm(y ~ x, family = poisson)
+```
+
+- Simulate 250 new data sets with `simulate(fit, nsim = 250)` and calculate the residuals with the formula in the summary
+- Is their distribution uniform? Is there a pattern against `x`?
+- Calculate the residuals with `simulateResiduals(fit)`. Why are they not identical to yours? How can you check that both calculations agree?
+- Hint: DHARMa stores its simulations in `$simulatedResponse`
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+```{r solution1, fig.width = 8, fig.height = 4}
+quantileResiduals <- function(sims, y, u = runif(length(y))) {
+  k <- rowSums(sims < y)
+  t <- rowSums(sims == y)
+  (k + u * (t + 1)) / (ncol(sims) + 1)
+}
+
+sims <- as.matrix(simulate(fit, nsim = 250))
+res <- quantileResiduals(sims, y)
+
+par(mfrow = c(1, 2))
+hist(res)
+plot(x, res)
+```
+
+- Approximately uniform, no pattern against `x`: the model is correct
+- The residuals of DHARMa differ, because the simulations and the random positions differ
+- With the simulations stored by DHARMa, only the random position is left, and every DHARMa residual must lie in the interval of its observation:
+
+```{r solution1check}
+resDHARMa <- simulateResiduals(fit)
+sims <- resDHARMa$simulatedResponse
+all(residuals(resDHARMa) >= quantileResiduals(sims, y, u = 0) &
+    residuals(resDHARMa) <= quantileResiduals(sims, y, u = 1))
+```
+:::
+
+## Exercise 2: what do the tests detect? (20 min)
+
+### Known and estimated parameters
+
+The following code tests the residuals of 200 data sets, using the true mean for the simulations:
+
+```{r exercise2a}
+#| eval: false
+pValues <- replicate(200, {
+  x <- runif(100, -1, 1)
+  mu <- exp(1 + x)
+  y <- rpois(100, mu)
+  known <- createDHARMa(replicate(250, rpois(100, mu)), y, mu, seed = FALSE)
+  testUniformity(known, plot = FALSE)$p.value
+})
+```
+
+- Which distribution of the p-values do you expect?
+- Do the same for the residuals of the fitted model, `simulateResiduals(glm(y ~ x, family = poisson), seed = FALSE)`, and compare
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+```{r solution2a, fig.width = 8, fig.height = 4}
+set.seed(1)
+pValues <- replicate(200, {
+  x <- runif(100, -1, 1)
+  mu <- exp(1 + x)
+  y <- rpois(100, mu)
+  known <- createDHARMa(replicate(250, rpois(100, mu)), y, mu, seed = FALSE)
+  estimated <- simulateResiduals(glm(y ~ x, family = poisson), seed = FALSE)
+  c(known = testUniformity(known, plot = FALSE)$p.value,
+    estimated = testUniformity(estimated, plot = FALSE)$p.value)
+})
+
+par(mfrow = c(1, 2))
+for (i in rownames(pValues))
+  hist(pValues[i, ], breaks = 0:20 / 20, ylim = c(0, 40), main = paste("Mean", i), xlab = "p-value")
+rowMeans(pValues < 0.05)   # proportion of significant tests
+```
+
+- Known mean: p-values approximately uniform
+- Estimated mean: hardly any small p-values, because the model was fitted to the same data so the residuals are closer to a uniform distribution than for the true mean
+- The same problem is known for the Kolmogorov-Smirnov test of normality with estimated mean and variance (Lilliefors 1967)
+- Consequence for models with few parameters: a non-significant uniformity test says little, a significant one is a clear signal
+- This does not hold for all models: with many groups and few observations per group, the test can also reject a correct GLMM (session 3)
+:::
+
+### Which test detects which problem?
+
+```{r exercise2b}
+simulateData <- function(...) {
+  set.seed(4)
+  createData(sampleSize = 300, intercept = 1, randomEffectVariance = 0,
+             family = poisson(), ...)
+}
+correct       <- simulateData()
+quadratic     <- simulateData(quadraticFixedEffects = -1.5)
+overdispersed <- simulateData(overdispersion = 0.5)
+```
+
+- Fit `glm(observedResponse ~ Environment1, family = poisson)` to each data set
+- Look at `plot()`, and at the residuals against the predictor with `plotResiduals(res, form = ~ Environment1)`
+- Which of `testUniformity()`, `testDispersion()` and `testQuantiles()` detects which problem?
+- You see only the uniformity and the dispersion test of the second data set: which wrong conclusion could you draw?
+- Do the results change with another seed?
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+```{r solution2b, message = FALSE, fig.width = 9, fig.height = 3.5}
+residualsOf <- function(dat)
+  simulateResiduals(glm(observedResponse ~ Environment1, family = poisson, data = dat))
+res <- lapply(list(correct = correct, quadratic = quadratic,
+                   overdispersed = overdispersed), residualsOf)
+
+par(mfrow = c(1, 3))
+for (i in names(res)) plotResiduals(res[[i]], form = ~ Environment1, main = i)
+
+round(sapply(res, function(r) c(
+  uniformity = testUniformity(r, plot = FALSE)$p.value,
+  dispersion = testDispersion(r, plot = FALSE)$p.value,
+  quantiles  = testQuantiles(r, plot = FALSE)$p.value)), 3)
+```
+
+- Missing quadratic effect: the uniformity test usually misses it, the quantile test and the plot show the curve
+- The dispersion test is often significant as well, because the missing term adds variance. Wrong conclusion: "overdispersion, use a negative binomial model". The dispersion test would then no longer be significant, but the mean would still be wrong
+- Overdispersion: all tests react, but the quantile lines are shifted (here mainly the lower one) instead of curved, and more observations lie outside the simulations (stars)
+- The tests react to several problems, the pattern in the plot shows which one it is
+:::
+
+## References
+
+- Dunn, P. K., & Smyth, G. K. (1996). Randomized quantile residuals. *Journal of Computational and Graphical Statistics* 5, 236-244. <https://doi.org/10.1080/10618600.1996.10474708>
+- Lilliefors, H. W. (1967). On the Kolmogorov-Smirnov test for normality with mean and variance unknown. *Journal of the American Statistical Association* 62, 399-402. <https://doi.org/10.1080/01621459.1967.10482916>
+- `vignette("DHARMa", package = "DHARMa")`

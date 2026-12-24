@@ -1,0 +1,46 @@
+---
+title: "Advanced topics"
+subtitle: "DHARMa workshop, ISEC 2027, Mérida"
+format:
+  revealjs:
+    theme: [default, ../../theme.scss]
+---
+
+## Three topics
+
+- Residual autocorrelation
+- Models with a correlation structure
+- Bayesian models and external simulations
+
+## Is there autocorrelation?
+
+- Time, space, phylogeny
+- One test for each
+- Missing predictor or missing structure?
+
+## Did the correlation structure solve it?
+
+- Conditional residuals: too narrow
+- Unconditional residuals: still correlated
+- Even if the model is correct!
+
+## Rotated residuals
+
+- Remove the correlation described by the model
+- What remains is not explained by it
+
+## Bayesian models
+
+- Posterior predictive simulations instead of simulations from one estimate
+- brms: directly
+- JAGS, Stan and others: `createDHARMa()`
+
+## What createDHARMa() needs
+
+- Simulations
+- Observations
+- Ideally: central prediction
+
+## Exercise
+
+- Time series or Bayesian model: choose one

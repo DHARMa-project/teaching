@@ -1,0 +1,16 @@
+# rendered output (regenerate with quarto render)
+/_site/
+/.quarto/
+*_files/
+*_cache/
+*.html
+*.pdf
+.Rproj.user/
+*.Rproj
+.Rhistory
+.RData
+.DS_Store
+# internal notes
+NOTES.md
+
+**/*.quarto_ipynb

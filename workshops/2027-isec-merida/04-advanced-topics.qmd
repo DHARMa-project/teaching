@@ -1,0 +1,49 @@
+---
+title: "Session 4: Advanced topics"
+---
+
+## Slides
+
+<iframe class="slides-frame" src="04-advanced-topics-slides.html" title="Slides" allowfullscreen></iframe>
+
+[Open the slides in full screen](04-advanced-topics-slides.qmd){target="_blank"}
+
+## Goals
+
+- Test for temporal, spatial and phylogenetic autocorrelation
+- Check a model that already contains a correlation structure
+- Use DHARMa for Bayesian models and other external simulations
+
+## Part 1: Residual autocorrelation
+
+- Question: is there autocorrelation that the model does not account for?
+- Time: `testTemporalAutocorrelation()`, Durbin-Watson test and autocorrelation plot
+- Space: `testSpatialAutocorrelation()`, Moran's I
+- Phylogeny: `testPhylogeneticAutocorrelation()`, Moran's I
+- Several observations per time or place: first aggregate with `recalculateResiduals()`
+- Before adding a correlation structure: is a predictor missing that varies in time, space or phylogeny?
+
+## Part 2: Models with a correlation structure
+
+- Examples in glmmTMB: `ar1()`, `exp()`, `mat()`, `propto()`
+- New question: does the fitted structure account for the dependence?
+- Conditional residuals (e.g. `ar1()`; not available for `exp()`, `mat()` and `propto()`): too narrow and negatively autocorrelated, even for a correct model
+- Unconditional residuals: still contain the fitted autocorrelation
+- Solution: unconditional and rotated residuals, `simulateResiduals(fit, simulateREs = "unconditional", rotation = "fitted")` (new in DHARMa 0.6.0, for some glmmTMB models)
+- Other models: `rotation = "estimated"` or a covariance matrix
+- Look at the whole autocorrelation plot, not only at the test
+- Details: `vignette("DHARMaForCovarianceStructures", package = "DHARMa")` (from DHARMa 0.6.0)
+
+## Part 3: Bayesian models and external simulations
+
+- Quantile residuals from posterior predictive simulations: these include parameter uncertainty
+- Simple brms models: directly with `simulateResiduals()`
+- Any other software (e.g. JAGS, Stan): read in the simulations with `createDHARMa()`
+- Needed: matrix of simulations (one row per observation, one column per simulation), observed response, ideally a central prediction (e.g. median)
+- Hierarchical models: decide in the model code whether the random effects are simulated again
+- Details: `vignette("DHARMaForBayesians", package = "DHARMa")`
+
+## Exercise (choose one)
+
+- Time series: find the autocorrelation, fit an AR1 model, check it with rotated residuals
+- Bayesian: read in prepared posterior predictive simulations and find the problem

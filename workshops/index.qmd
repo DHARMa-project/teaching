@@ -1,0 +1,13 @@
+---
+title: "Workshops"
+toc: false
+listing:
+  contents: "*/index.qmd"
+  sort: "date desc"
+  type: table
+  fields: [date, title, author]
+  field-display-names:
+    author: "Instructors"
+  sort-ui: false
+  filter-ui: false
+---
