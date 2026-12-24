@@ -15,17 +15,33 @@ library(glmmTMB)
 stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion("DHARMa") >= "0.6.0")
 
 # time series with an AR1 process, and the correct model
-set.seed(1)
-n <- 150
-dat <- data.frame(time = 1:n, x = runif(n, -1, 1), series = factor(1))
-dat$timeF <- factor(dat$time)
-dat$ar <- as.numeric(arima.sim(list(ar = 0.8), n, sd = sqrt(1 - 0.8^2)))
-dat$y <- 1 + dat$x + dat$ar + rnorm(n, sd = 0.7)
-fit <- glmmTMB(y ~ x + ar1(timeF + 0 | series), data = dat)
+fitSeries <- function(n = 150) {
+  dat <- data.frame(time = 1:n, x = runif(n, -1, 1), series = factor(1))
+  dat$timeF <- factor(dat$time)
+  dat$ar <- as.numeric(arima.sim(list(ar = 0.8), n, sd = sqrt(1 - 0.8^2)))
+  dat$y <- 1 + dat$x + dat$ar + rnorm(n, sd = 0.7)
+  list(dat = dat, fit = glmmTMB(y ~ x + ar1(timeF + 0 | series), data = dat))
+}
+residualTypes <- function(fit, ...)
+  list(Conditional = simulateResiduals(fit, ...),
+       Unconditional = simulateResiduals(fit, simulateREs = "unconditional", ...),
+       Rotated = simulateResiduals(fit, simulateREs = "unconditional", rotation = "fitted", ...))
 
-res <- list(Conditional = simulateResiduals(fit),
-            Unconditional = simulateResiduals(fit, simulateREs = "unconditional"),
-            Rotated = simulateResiduals(fit, simulateREs = "unconditional", rotation = "fitted"))
+set.seed(1)
+example <- fitSeries()
+dat <- example$dat
+fit <- example$fit
+n <- nrow(dat)
+res <- residualTypes(fit)
+
+# tests for many data sets from the same model
+nSim <- 100
+pValues <- replicate(nSim, {
+  r <- residualTypes(suppressWarnings(fitSeries()$fit), seed = FALSE)
+  c(sapply(r, function(x) testTemporalAutocorrelation(x, time = 1:150, plot = FALSE)$p.value),
+    Uniformity = testUniformity(r$Rotated, plot = FALSE)$p.value)
+})
+rejected <- sprintf("%.0f %%", 100 * rowMeans(pValues < 0.05))
 ```
 
 ## Did the structure solve it? {.smaller}
@@ -35,9 +51,9 @@ par(cex = 0.9)
 test <- testTemporalAutocorrelation(res$Conditional, time = ~time)
 ```
 
-- Session 2: autocorrelation found, no predictor missing, AR1 structure added
-- Default residuals of the new model: Durbin-Watson test significant (`r sprintf("%.1f", test$statistic)`)
-- But this model is **correct**: data simulated with an AR1 process
+- As in session 2: autocorrelation found, no predictor missing, structure added (here AR1)
+- Default residuals: Durbin-Watson test significant (DW = `r sprintf("%.1f", test$statistic)`, negative autocorrelation)
+- But this model is **correct**: the data were simulated with an AR1 process
 
 ## Three types of residuals {.smaller}
 
@@ -52,7 +68,7 @@ par(mfrow = c(1, 3), mar = c(4, 4, 2, 1), cex = 0.9)
 for (type in names(res)) plotACF(residuals(res[[type]]), type)
 ```
 
-- Correct AR1 model, 60 simulated data sets: the test rejects 92 % (conditional), 100 % (unconditional) and 0 % (rotated)
+- Correct AR1 model, `r nSim` simulated data sets: the Durbin-Watson test rejects `r rejected[1]` (conditional), `r rejected[2]` (unconditional) and `r rejected[3]` (rotated)
 - Unconditional: the residuals keep the autocorrelation that the model describes
 - Conditional: why negative?
 
@@ -73,9 +89,9 @@ hist(dat$y - fitted(fit), breaks = 20, freq = FALSE, col = "grey80", border = "w
 curve(dnorm(x, sd = sigma(fit)), add = TRUE, col = "red", lwd = 2)
 ```
 
-- The fitted process follows the data and absorbs a part of the noise
+- The fitted process follows the data and absorbs part of the noise
 - Conditional simulations add the full noise (right, red): residuals too narrow, neighbors negatively correlated
-- One latent value per time step: more data do not help
+- One latent value per observation: a longer series does not help
 
 ## Rotation removes the correlation {.smaller}
 
@@ -93,7 +109,7 @@ lagPlot(before, "Before")
 lagPlot(after, "After")
 ```
 
-- Data and unconditional simulations are multiplied with the inverse Cholesky factor of the fitted covariance
+- Left: data minus fixed effects; right: multiplied by the inverse Cholesky factor of the fitted covariance. DHARMa rotates data and unconditional simulations
 - AR1: what remains is the standardized one-step-ahead prediction error
 
 ## How to rotate {.smaller}
@@ -110,7 +126,7 @@ resA <- recalculateResiduals(res, sel = ~site == "A", rotation = "fitted")
 
 | `rotation =` | For | Note |
 |:--|:--|:--|
-| `"fitted"` | glmmTMB: Gaussian, Poisson, negative binomial | no zero-inflation, no prior weights |
+| `"fitted"` | glmmTMB: Gaussian, Poisson, negative binomial | identity (Gaussian) or log link, no zero-inflation, no prior weights |
 | `"estimated"` | models with unconditional simulations (e.g. spaMM, lme4) | at least 5 simulations per observation: `n = 5 * nobs(fit)` |
 | matrix | your own covariance of the response | in the order of the data |
 
@@ -146,32 +162,24 @@ correlogram(simulateResiduals(fitS, simulateREs = "unconditional", rotation = "f
 ```
 
 - Correct model with exponential correlation, `exp(pos + 0 | all)`
-- `exp()`, `mat()`, `propto()`: conditional simulations are not available
-- The single rotated residuals depend on the order of the data: careful with maps
+- `exp()`, `gau()`, `mat()`, `propto()`: only unconditional simulations in glmmTMB
+- Individual rotated residuals depend on the order of the data: careful with maps
 
-## Look beyond lag 1 {.smaller}
+## Not significant is weak evidence {.smaller}
 
-```{r ar2, fig.width = 8, fig.height = 3.2}
-set.seed(5)
-datAR2 <- data.frame(time = 1:n, x = runif(n, -1, 1), series = factor(1))
-datAR2$timeF <- factor(datAR2$time)
-datAR2$y <- 1 + datAR2$x + as.numeric(arima.sim(list(ar = c(0.3, 0.5)), n)) + rnorm(n, sd = 0.3)
-fitAR2 <- glmmTMB(y ~ x + ar1(timeF + 0 | series), data = datAR2)
-resAR2 <- simulateResiduals(fitAR2, simulateREs = "unconditional", rotation = "fitted")
-p <- testTemporalAutocorrelation(resAR2, time = ~time, plot = FALSE)$p.value
+```{r conservative, fig.width = 8, fig.height = 3.0}
 par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), cex = 0.9)
-V <- VarCorr(fitAR2)$cond$series
-plot(1:15 - 0.15, ARMAacf(ar = c(0.3, 0.5), lag.max = 15)[-1], type = "h", lwd = 3, ylim = c(0, 1),
-     xlab = "Lag", ylab = "Autocorrelation", main = "Process")
-lines(1:15 + 0.15, cov2cor(V)[1, 2:16], type = "h", lwd = 3, col = "red")
-abline(h = 0)
-legend("topright", c("true (AR2)", "fitted (AR1)"), col = c("black", "red"), lwd = 3, bty = "n")
-plotACF(residuals(resAR2), sprintf("Rotated residuals, test: p = %.2f", p))
+hist(pValues["Rotated", ], breaks = 0:20 / 20, col = "grey80", border = "white", xlab = "p-value",
+     ylab = "Data sets", main = "Durbin-Watson test")
+abline(h = nSim / 20, col = "red", lty = 2)
+hist(pValues["Uniformity", ], breaks = 0:20 / 20, col = "grey80", border = "white", xlab = "p-value",
+     ylab = "Data sets", main = "Uniformity test")
+abline(h = nSim / 20, col = "red", lty = 2)
 ```
 
-- AR2 data, AR1 model: the test finds no problem, the autocorrelation at lag 2 does
-- Tests are conservative (Gaussian models): covariance fitted to the same data
-- Not significant is only weak evidence for the structure
+- Correct AR1 models, rotated residuals: hardly any small p-values (red: expected)
+- Reason: the covariance was fitted to the same data
+- Fitted AR1: the autocorrelation at lag 1 is absorbed, but the Durbin-Watson test looks only there. Look at the whole autocorrelation plot
 
 ## Bayesian: simulate from the posterior {.smaller}
 
@@ -194,7 +202,7 @@ for (case in list(list(10, FALSE), list(10, TRUE), list(200, TRUE))) {
 ```
 
 - Correct linear regression; posterior predictive: includes parameter uncertainty
-- Few data: residuals around 0.5, tests conservative; many data: no difference
+- Small *n*: fewer residuals near 0 and 1 than with a point estimate; large *n*: same
 - Strong priors: residuals check prior and model together
 
 ## Read simulations into DHARMa {.smaller}
@@ -222,34 +230,36 @@ plotResiduals(res, form = dat$x)   # no fitted model: give the variable
 
 ::: {style="font-size: 130%;"}
 ```r
-for (i in 1:n)
+for (i in 1:n) {
   ySim[i] ~ dpois(exp(a + b * x[i] +
                       RE[site[i]]))
+}
 ```
 :::
 
-- Uses the fitted `RE`
-- Dispersion, misfit within sites
+- Uses the sampled `RE`
 ::::
 :::: {.column width="50%"}
 **Unconditional**
 
 ::: {style="font-size: 130%;"}
 ```r
-for (j in 1:nSites)
+for (j in 1:nSites) {
   RESim[j] ~ dnorm(0, tau)
-for (i in 1:n)
+}
+for (i in 1:n) {
   ySim[i] ~ dpois(exp(a + b * x[i] +
                       RESim[site[i]]))
+}
 ```
 :::
 
 - Simulates new random effects
-- Misfit between sites, with one residual per site
 ::::
 :::::
 
-- Same meaning as in session 3, but here **you** write the simulation: do both
+- What each one detects: as in session 3; here **you** write the simulation: do both
+- JAGS code; `tau` is the precision, 1 / variance
 
 ## Exercise: choose one (35 min) {.smaller}
 
@@ -261,10 +271,10 @@ for (i in 1:n)
 
 | Problem | Pattern in the residuals | Solution |
 |:--|:--|:--|
-| Misfit | quantile lines curved or shifted | predictor, nonlinearity, interaction |
+| Misfit | quantile lines move together | predictor, nonlinearity, interaction |
 | Grouping | groups shifted | random effect |
-| Overdispersion | too many near 0 and 1 | negative binomial, beta-binomial |
-| Underdispersion | too many around 0.5 | zero-inflation, simpler model |
+| Overdispersion | too many near 0 and 1 | negative or beta-binomial |
+| Underdispersion | too many around 0.5 | simpler model, other distribution |
 | Zero-inflation | more zeros than simulated | zero-inflated or hurdle model |
 | Heteroscedasticity | spread changes | `dispformula`, transformation |
 | Autocorrelation | neighbors similar | correlation structure; check with rotation |
@@ -272,4 +282,4 @@ for (i in 1:n)
 : {tbl-colwidths="[21,36,43]"}
 
 - Always first: is a predictor missing? Misfit can look like overdispersion, heteroscedasticity or autocorrelation
-- Check again after every change
+- Check again after every change; significant is not the same as important
