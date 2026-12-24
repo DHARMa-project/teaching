@@ -42,18 +42,18 @@ for (type in names(types)) {
 
 ```{r hidden, fig.width = 8, fig.height = 3.1}
 set.seed(1)
-dat <- data.frame(site = gl(50, 10), elevation = rep(runif(50, -1, 1), each = 10))
-dat$y <- rpois(500, exp(2 - 2 * dat$elevation^2 + rnorm(50, sd = 0.3)[dat$site]))
-fit <- glmer(y ~ elevation + (1 | site), family = poisson, data = dat)
+dat <- data.frame(plot = gl(50, 10), pH = rep(runif(50, -1, 1), each = 10))
+dat$y <- rpois(500, exp(2 - 2 * dat$pH^2 + rnorm(50, sd = 0.3)[dat$plot]))
+fit <- glmer(y ~ pH + (1 | plot), family = poisson, data = dat)
 unconditional <- simulateResiduals(fit, simulateREs = "unconditional")
 res <- list("Conditional" = simulateResiduals(fit), "Unconditional" = unconditional,
-            "Unconditional, one per site" = recalculateResiduals(unconditional, group = ~site))
+            "Unconditional, one per plot" = recalculateResiduals(unconditional, group = ~plot))
 par(mfrow = c(1, 3), mar = c(4, 4, 3, 1), cex = 0.8)
-for (name in names(res)) plotResiduals(res[[name]], form = ~elevation, main = name)
+for (name in names(res)) plotResiduals(res[[name]], form = ~pH, main = name)
 ```
 
-- Missing: quadratic effect of a predictor that is constant within sites; the random effects absorb it
-- Use one residual per site, `recalculateResiduals(res, group = ~site)`: residuals of a site are not independent, so tests with all of them often reject correct models
+- Missing: quadratic effect of pH, constant within plots; the random effects absorb it
+- Use unconditional simulations and `recalculateResiduals(res, group = ~plot)`: residuals of a plot are correlated, tests with all of them often reject correct models
 
 ## Dispersion: use conditional {.smaller}
 
@@ -77,7 +77,7 @@ for (type in names(types)) {
 }
 ```
 
-- Same overdispersed data, same model (grey: simulated, red: observed)
+- Same overdispersed data, same model (gray: simulated, red: observed)
 - New random effects add variance to the simulations and hide the overdispersion
 
 ## A correct model can look wrong {.smaller}
@@ -100,18 +100,18 @@ histogram(10, "Unconditional")
 
 - Conditional, small groups: random effects follow the data, residuals around 0.5
 - Unconditional, few groups: residuals of a group are correlated
-- Uniformity test (n = 300) rejects about 40 % (conditional, 100 groups of 3) and 50 % (unconditional, 10 groups of 30) of the correct models
+- With fewer data (n = 300), the uniformity test rejects about 40 % (conditional, 100 groups of 3) and 50 % (unconditional, 10 groups of 30) of the correct models
 
 ## Which one for which question? {.smaller}
 
-| Question | Conditional | Unconditional |
+| Question or situation | Conditional | Unconditional |
 |:--|:--|:--|
 | Dispersion | **yes** | low power |
 | Misfit within groups | yes | yes |
-| Misfit between groups | hidden by the random effects | **yes**, with one residual per group |
+| Misfit between groups | often hidden, unless grouped | **yes**, with one residual per group |
 | Distribution of the random effects | not checked | included |
-| Few observations per group | can reject correct models | **yes** |
-| Few groups | **yes** | can reject correct models: use one residual per group |
+| Few observations per group | can reject correct models | **reliable** |
+| Few groups | **reliable** | can reject correct models: use one residual per group |
 | Correlation structures (session 4) | misleading | only with rotation |
 
 : {tbl-colwidths="[34,30,36]"}
@@ -177,8 +177,9 @@ for (name in names(responses)) {
 }
 ```
 
-- All three are significantly overdispersed; a negative binomial model is the right answer only to the last one
-- First plot the residuals against all predictors, also those not in the model (here z)
+- All three are significantly overdispersed, but negative binomial is the answer only to the last one
+- A slope or curve is misfit; shifted, parallel lines are a dispersion problem
+- First plot the residuals against all predictors, also missing ones (here z)
 
 ## Many zeros are not zero-inflation {.smaller}
 
@@ -198,14 +199,14 @@ for (y in responses) {
 }
 ```
 
-- More zeros (red) than the fitted model expects (grey)?
+- More zeros (red) than the fitted model expects (gray)?
 - Overdispersion also creates zeros: compare a negative binomial and a zero-inflated model
 
 ## What to fix first?
 
 1. **Misfit:** predictors, nonlinear effects, random effects
 2. **Dispersion:** distribution, dispersion model
-3. **Zero-inflation:** often visible as *under*dispersion once the dispersion is fitted
+3. **Zero-inflation:** often visible as *under*dispersion once the model has a dispersion parameter
 4. **Heteroscedasticity:** `dispformula`, `ziformula`
 
 Check again after every step: one problem can create or hide another
@@ -213,9 +214,9 @@ Check again after every step: one problem can create or hide another
 ## Exercise 1: owls (30 min) {.smaller}
 
 - Instructions: document of session 3
-- How often do owl nestlings call before a parent arrives?
+- Do the calls of owl nestlings depend on the food treatment and on the sex of the parent?
 - Start: Poisson GLMM; improve it step by step
-- Is the final model good enough? What does the residual check not tell you?
+- Is the final model good enough? Does it fit the design of the study?
 
 ## 0/1 data: group the residuals {.smaller}
 
@@ -233,7 +234,7 @@ for (name in names(grouped))
              main = sprintf("%s:\nKS test %s", name, pText(testUniformity(grouped[[name]], plot = FALSE)$p.value)))
 ```
 
-- 0/1 observations are always Bernoulli distributed: their distribution does not show a wrong probability
+- 0/1 observations are always Bernoulli distributed: the distribution of the residuals does not show a wrong probability
 - `recalculateResiduals(res, group = ...)`: sums per group behave like *k*/*n* data
 - Group by something related to the misfit: random effect, space, a predictor (here z)
 
@@ -241,7 +242,7 @@ for (name in names(grouped))
 
 - Instructions: document of session 3
 - 0/1 data, GLMM with site as random effect
-- All standard plots look good. Would you trust the model?
+- The standard plot shows no significant problem. Would you trust the model?
 
 ## Solutions per problem {.smaller}
 
@@ -249,11 +250,11 @@ for (name in names(grouped))
 |:--|:--|
 | Overdispersion, counts | negative binomial, observation-level random effect |
 | Overdispersion, *k*/*n* | beta-binomial, observation-level random effect |
-| Underdispersion | simpler model, zero-inflation, generalized or Conway-Maxwell-Poisson |
+| Underdispersion | simpler model, zero-inflation, generalized or Conway-Maxwell-Poisson distribution |
 | Zero-inflation | zero-inflated or hurdle model |
 | Heteroscedasticity | `dispformula`, `ziformula` |
 
 : {tbl-colwidths="[35,65]"}
 
-- All of them: only after the misfit is solved
 - The solution must fit the biology: where do additional zeros or additional variance come from?
+- Stop when the remaining deviations are small and do not affect your conclusions

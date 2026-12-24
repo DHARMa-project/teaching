@@ -11,7 +11,7 @@ title: "Session 3: GLMs and GLMMs"
 ## Goals
 
 - Choose between conditional and unconditional simulations
-- Recognize over/underdispersion and zero-inflation, and distinguish the problem from its symptoms
+- Recognize over/underdispersion and zero-inflation, and distinguish them from symptoms of a misfit
 - Know in which order to solve problems, and when to stop
 
 ## Summary
@@ -22,7 +22,7 @@ title: "Session 3: GLMs and GLMMs"
 - Unconditional: random effects are simulated as well (`simulateREs = "unconditional"`)
 - Conditional: more sensitive for dispersion problems, but random effects can hide misfit, and with few observations per group a correct model can be rejected
 - Unconditional: checks the whole model structure, but has little power for dispersion problems; residuals of the same group are correlated, so that with few groups a correct model can be rejected as well
-- Predictors that are constant within groups: use one residual per group, `recalculateResiduals(res, group = ~group)`
+- Predictors that are constant within groups: use unconditional simulations and one residual per group, `recalculateResiduals(res, group = ~group)`
 - Recommendation: look at both; test dispersion with conditional simulations
 
 **Dispersion**
@@ -39,8 +39,13 @@ title: "Session 3: GLMs and GLMMs"
 
 **Binomial data**
 
-- 0/1 data: single residuals show misfit only against the right predictor; group them with `recalculateResiduals()`
+- 0/1 data: misfit is visible only against a related predictor or after grouping the residuals with `recalculateResiduals()`
 - *k*/*n* data: the dispersion can be checked directly
+
+**Order of the steps**
+
+- Misfit, dispersion, zero-inflation, heteroscedasticity (`dispformula`, `ziformula`); check again after every step
+- Stop when the remaining deviations are too small to matter for your question
 
 ```{r setup, message = FALSE}
 library(DHARMa)
@@ -75,7 +80,7 @@ rbind("100 groups of 3" = rejectionRate(100), "10 groups of 30" = rejectionRate(
 
 ## Exercise 1: from a Poisson model to a better model (30 min)
 
-`Owls` contains the number of calls of owl nestlings (`SiblingNegotiation`) in 27 nests before a parent arrives (Roulin & Bersier 2007). Question: do the calls depend on the food treatment and on the sex of the parent?
+`Owls` contains the number of calls of owl nestlings (`SiblingNegotiation`) in 27 nests, counted in a short sample before a parent arrives (Roulin & Bersier 2007). Question: do the calls depend on the food treatment and on the sex of the parent?
 
 ```{r exercise1}
 Owls <- glmmTMB::Owls
@@ -83,14 +88,13 @@ fit1 <- glmmTMB(SiblingNegotiation ~ FoodTreatment * SexParent + offset(log(Broo
                 family = poisson, data = Owls)
 ```
 
-1. Check `fit1` with `plot()`, `testDispersion()` and `testZeroInflation()`. Which model would you fit next if you saw only these results?
-2. Compare `testDispersion()` with conditional and unconditional simulations. Which one do you report?
-3. Plot the residuals against all variables of the data set, also against `ArrivalTime`. Improve the model for the mean. Does this solve the dispersion problem?
-4. Change the distribution to `family = nbinom1`. What does the dispersion test show now, and what does it mean?
-5. Add a model for the zeros (`ziformula`). Which predictors does it need? Would you stop here?
-6. The food treatment was applied to a whole nest and night. Which random effect is missing? Do the residuals show it? How does the standard error of the treatment effect change?
+1. Check `fit1` with `plot(simulateResiduals(fit1))`, `testDispersion()` and `testZeroInflation()`. Which model would you fit next if you saw only these results?
+2. Plot the residuals against all variables of the data set, also against `ArrivalTime`. Improve the model for the mean. Does this solve the dispersion problem?
+3. Change the distribution to `family = nbinom1`. What does the dispersion test show now, and what does it mean?
+4. Add a model for the zeros (`ziformula`). Which predictors does it need? Would you stop here?
+5. The food treatment was applied to a whole nest for one night. Which random effect is missing? Do the residuals show it? How do the standard errors of the treatment effect change?
 
-Hint for 3: a flexible curve without additional packages is `splines::ns(ArrivalTime, df = 5)`.
+Hint for 2: a flexible curve without additional packages is `splines::ns(ArrivalTime, df = 5)`.
 
 ::: {.callout-tip collapse="true"}
 ## Solution
@@ -101,28 +105,19 @@ Hint for 3: a flexible curve without additional packages is `splines::ns(Arrival
 res1 <- simulateResiduals(fit1)
 plot(res1)
 testZeroInflation(res1, plot = FALSE)$statistic   # observed / expected zeros
+dispersion <- function(res) {
+  test <- testDispersion(res, plot = FALSE)
+  c(test$statistic, p = test$p.value)
+}
+dispersion(res1)
 ```
 
 - Strong overdispersion, and about 17 times more zeros than expected
 - Tempting next step: a negative binomial or a zero-inflated model. But both can be symptoms of a wrong mean, so check the misfit first
 
-**2. Conditional and unconditional simulations**
+**2. Misfit**
 
-```{r owls2}
-dispersion <- function(res) {
-  test <- testDispersion(res, plot = FALSE)
-  c(test$statistic, p = test$p.value)
-}
-rbind(conditional = dispersion(res1),
-      unconditional = dispersion(simulateResiduals(fit1, simulateREs = "unconditional")))
-```
-
-- With unconditional simulations, the same strong overdispersion is not significant (p slightly above 0.05): the new random effects add much variance to the simulations
-- Report the conditional test. "Not significant" would be a problem of power, not a sign of a good model
-
-**3. Misfit**
-
-```{r owls3, fig.width = 9, fig.height = 4.5}
+```{r owls2, fig.width = 9, fig.height = 4.5}
 fit2 <- update(fit1, . ~ . + splines::ns(ArrivalTime, df = 5))
 res2 <- simulateResiduals(fit2)
 par(mfrow = c(1, 2))
@@ -134,9 +129,9 @@ dispersion(res2)
 - Two waves of calls per night; a linear or quadratic effect would not be enough
 - The wave is gone, but the residuals are still concentrated at 0 and 1 for all arrival times: here, the overdispersion is not only a symptom of the missing predictor
 
-**4. Negative binomial**
+**3. Negative binomial**
 
-```{r owls4, fig.width = 9, fig.height = 4.5}
+```{r owls3, fig.width = 9, fig.height = 4.5}
 fit3 <- update(fit2, family = nbinom1)
 res3 <- simulateResiduals(fit3)
 dispersion(res3)
@@ -150,35 +145,49 @@ plotResiduals(res3, form = Owls$FoodTreatment, xlab = "FoodTreatment")
 - Wrong conclusion: "the negative binomial overcorrects, go back to Poisson"
 - The residuals of the satiated nests are more spread: the problem depends on the treatment
 
-**5. Zero-inflation**
+**4. Zero-inflation**
 
-```{r owls5, fig.width = 9, fig.height = 4.5}
+```{r owls4, fig.width = 9, fig.height = 4.5}
 fit4 <- update(fit3, ziformula = ~ FoodTreatment + SexParent)
 res4 <- simulateResiduals(fit4)
 plot(res4)
 dispersion(res4)
 testZeroInflation(res4, plot = FALSE)$p.value
-AIC(fit1, fit2, fit3, fit4)
+ziConstant <- update(fit4, ziformula = ~ 1)
+ziFood <- update(fit4, ziformula = ~ FoodTreatment)
+AIC(fit1, fit2, fit3, ziConstant, ziFood, fit4)
 ```
 
-- Much better, also in the comparison of the models with AIC. A constant zero-inflation (`~ 1`) is not enough: the additional zeros depend on the food treatment
+- Much better, also in the comparison of the models with AIC. A constant zero-inflation is not enough: the additional zeros depend on the food treatment, but hardly on the sex of the parent
 - Some tests are still significant (quantile test; the dispersion test changes with the seed of the simulations), but the deviations are small. With 599 observations, look at the size of the pattern, not only at the p-value
 - Interpretation changes: the treatment now has two effects, on the number of calls and on the probability of an additional zero. `fixef(fit4)$cond` alone is no longer the total effect
 
-**6. What the residuals do not show**
+**5. The design of the study**
 
-```{r owls6}
+```{r owls5}
 Owls$NestNight <- interaction(Owls$Nest, Owls$FoodTreatment)
 fit5 <- update(fit4, . ~ . + (1 | NestNight))
-testDispersion(recalculateResiduals(res4, group = Owls$NestNight), plot = FALSE)$p.value
-sapply(list(without = fit4, with = fit5),
-       function(fit) summary(fit)$coefficients$cond["FoodTreatmentSatiated", 1:2])
-AIC(fit4, fit5)
+res5 <- simulateResiduals(fit5)
+
+# dispersion of the residuals grouped by night, and differences between the nights
+sapply(list(fit4 = res4, fit5 = res5), function(res)
+  c(groupedDispersion = testDispersion(recalculateResiduals(res, group = Owls$NestNight), plot = FALSE)$p.value,
+    differences = anova(lm(residuals(res) ~ Owls$NestNight))[1, "Pr(>F)"]))
+
+# the same random effect for the zeros
+fit6 <- update(fit5, ziformula = ~ FoodTreatment + SexParent + (1 | NestNight))
+
+# effect of the food treatment (for visits of the female, the reference level)
+sapply(list(fit4 = fit4, fit5 = fit5, fit6 = fit6), function(fit)
+  c(calls = summary(fit)$coefficients$cond["FoodTreatmentSatiated", 1:2],
+    zeros = summary(fit)$coefficients$zi["FoodTreatmentSatiated", 1:2]))
+AIC(fit4, fit5, fit6)
 ```
 
-- Visits in the same night are not independent replicates of the treatment: the model needs a random effect for the night, here nest x treatment
-- The test of the residuals grouped by night is not significant, but the standard error of the treatment effect increases by almost half
-- The random effects have to follow from the design of the study. A non-significant residual test does not replace this
+- Visits in the same night are not independent replicates of the treatment: the model needs a random effect for the night, here nest x treatment, in both parts of the model
+- The grouped dispersion test is not significant, but the residuals of `fit4` differ between the nights, and those of `fit5` do not: one non-significant test does not mean that nothing is missing
+- The standard errors of the treatment effect increase; for the zeros, the standard error more than doubles (`fit6`)
+- The random effects have to follow from the design of the study. A residual test does not replace this
 :::
 
 ## Exercise 2: hidden misfit in 0/1 data (20 min)
@@ -212,6 +221,9 @@ res <- simulateResiduals(fit)
 plot(res)
 ```
 
+- No significant test: with this plot alone, you would accept the model. In about a third of such data sets, the dispersion test is significant, but it does not show the cause
+- The residuals against elevation are the first panel of the next figure
+
 **2. Residuals against elevation**
 
 ```{r hidden2, fig.width = 9, fig.height = 8}
@@ -226,7 +238,7 @@ plotElevation(recalculateResiduals(res, group = ~site), "conditional, grouped by
 plotElevation(recalculateResiduals(resUnconditional, group = ~site), "unconditional, grouped by site")
 ```
 
-- Conditional residuals of single observations: hardly any pattern (the test is significant in only about 15 % of such data sets), because the random effects of the sites have absorbed the curve and 0/1 data contain little information per observation
+- Conditional residuals of single observations: hardly any pattern (the quantile test is significant in only about 15 % of such data sets), because the random effects of the sites have absorbed the curve and 0/1 data contain little information per observation
 - Unconditional or grouped residuals: clear curve. Grouping also helps for the conditional residuals, because the estimated random effects are shrunk towards zero and leave a part of the misfit in each site
 
 **3. Corrected model**
@@ -239,11 +251,14 @@ sapply(list(linear = fit, quadratic = fit2), function(m)
   c(sdSite = sqrt(VarCorr(m)$site[1]), fixef(m)["elevation"]))
 ```
 
+- The standard deviation of the sites is much smaller (true value 0.5): most of it was the missing curve
+- The linear coefficient hardly changes, but it is now only the slope at elevation 0; the new quadratic term describes the optimum
+
 **4. Conclusions**
 
 - First model: "sites differ strongly for unknown reasons, and occurrence increases with elevation". In fact, elevation explains most of the differences: the species has an optimum, and its occurrence decreases again at high elevation
 - A large random-effect variance is a reason to look for missing predictors at the group level
-- Check group-level predictors with one residual per group. The 600 unconditional residuals show the same curve, but residuals of the same site are not independent: the quantile test would often be significant for a correct model as well
+- Check group-level predictors with one residual per group. Here, all 600 unconditional residuals lead to the same conclusion, because 0/1 residuals of the same site are only weakly correlated. With counts, the correlation is stronger, and the quantile test then often rejects correct models
 :::
 
 ## References
