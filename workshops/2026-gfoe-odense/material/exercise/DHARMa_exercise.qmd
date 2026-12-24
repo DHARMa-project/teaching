@@ -10,7 +10,7 @@ editor: visual
 
 # Your Solution
 
-Remember to use the provided presentation (GfÖ_NSO2026_Presentation.pdf) for help. You can also have a look at the DHARMa vignette (type vignette("DHARMa", package = "DHARMa").
+Remember to use the presentation (`../presentation.qmd`) for help. You can also have a look at the DHARMa vignette (type vignette("DHARMa", package = "DHARMa").
 
 ## Load DHARMa and glmmTMB
 

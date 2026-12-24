@@ -6,7 +6,7 @@ author:
     id: Post Doc
     url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite
     affiliation: 
-      - name: Postodoctoral Researcher
+      - name: Postdoctoral Researcher
         url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite
       - name: University of Regensburg
         url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig
@@ -39,7 +39,7 @@ library(tidyverse)   # ggplot
 library(ggeffects)   # model predictions
 library(performance) # residual diagnostics
 library(glmmTMB)     # model building
-library(lme4).       # model building
+library(lme4)        # model building
 ```
 
 
