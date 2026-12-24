@@ -1,9 +1,11 @@
 ---
 title: "Residual diagnostics of generalized linear (mixed-effects) models with DHARMa"
-description: "Full-day workshop at the International Statistical Ecology Conference (ISEC) 2027 in Mérida, Mexico"
+description: "International Statistical Ecology Conference (ISEC), Mérida, Mexico, 8 January 2027"
 author:
-  - Melina de Souza Leite
-  - Florian Hartig
+  - name: Melina de Souza Leite
+    url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite
+  - name: Florian Hartig
+    url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/prof-dr-florian-hartig
 date: 2027-01-08
 date-format: "D MMMM YYYY"
 ---

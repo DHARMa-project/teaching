@@ -1,0 +1,1319 @@
+---
+title: "GLMs and GLMMs"
+author:
+  - name: Melina de Souza Leite
+    id: Post Doc
+    url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite
+    affiliation: 
+      - name: Postodoctoral Researcher
+        url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite
+      - name: University of Regensburg
+        url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig
+format:
+  revealjs:
+    theme:  [default, default_melina.scss]
+    #css: styles.css   # custom css file
+    #embed-resources: true
+    chalkboard: true
+    slide-number: true
+    pointer:
+      - # set pointer configuration options here
+revealjs-plugins:
+  - pointer
+editor: 
+  markdown: 
+    wrap: 80
+---
+
+```{r, echo=F, message=F}
+knitr::opts_chunk$set(cache=T, fig.align='center', fig.height = 4, 
+                      fig.width = 4, message=F,warning = F)
+library(knitr)
+library(DHARMa)
+library(tidyverse)
+library(cowplot)
+library(patchwork)
+library(performance)
+library(ggeffects)
+library(glmmTMB)
+theme_set(theme_cowplot() + theme(panel.background = element_rect(color="black")))
+```
+
+# GLMs
+
+## Back to the beach data
+
+H: Richness of bentic macroinvertebrates depends on the tide height (NAP). Let's
+try the lm.
+
+::: notes
+If you haven't download the dataset yet, [here is the link](https://www.highstat.com/Books/Book2/ZuurDataMixedModelling.zip). The dataset we use is the RIZK.txt file.
+:::
+
+```{r}
+beach <- read.table("data/RIKZ.txt", header=T, sep="\t")
+```
+
+::::: columns
+::: {.column width="30%"}
+```{r, echo=T}
+mod <- lm(Richness ~ NAP, data=beach)
+```
+:::
+
+::: {.column width="50%"}
+```{r, fig.height=6, fig.width=6}
+check_model(mod, check=c("linearity", "homogeneity","qq","pp_check" ), detrend=F) 
+#par(mfrow=c(2,2))
+#plot(mod)
+#par(mfrow=c(1,1))
+```
+:::
+:::::
+
+::: aside
+Not that good, huh?! Let's list the problems...
+:::
+
+::: notes
+1)  model predicts negative richness quite often, can we have negative richness
+    in nature?
+2)  Look the hughe cone formed in the linearity plot
+3)  Which makes it clear that the variances are not homogeneous with the second
+    plot
+4)  Strong tails in the qq plot, another indication that the residuals are not
+    normal.
+:::
+
+## Back to the beach data
+
+\
+
+What is the nature of the variable Richness?
+
+::::: columns
+::: {.column width="40%"}
+-   COUNT data: Non-negative integers
+
+```{r}
+hist(beach$Richness,breaks = 10 )
+```
+:::
+
+::: {.column width="60%"}
+```{r}
+ggplot(beach, aes(x=NAP, y=Richness)) + 
+  geom_point() +
+  geom_smooth(method = "lm") +
+  geom_hline(yintercept=0, linetype="dotted", col="red")+
+  ylab("Richness")
+```
+:::
+:::::
+
+::: aside
+Let's ignore that the data come from many beaches for now.
+:::
+
+::: notes
+Count data are not usually modeled using a normal distribution, especially when
+you have lower counts, as the case of the example. Sometimes you may see studies
+with count data being modeled with normal, but it has to have very large means,
+and probably it is still breaking the assumption of homogeneous variances
+(depends on what you do with heteroscedasticity) - but as a rule of thumb - it
+doesn't hurt to model COUNT data with a specific distribution created especially
+for that: THE POISSON is a good example!
+:::
+
+## The Poisson distribution
+
+Counts of occurrences in fixed amount of time/space. Mean = Variance = $\lambda$
+
+::::: columns
+::: {.column width="50%"}
+```{r,echo=T}
+set.seed(123)
+rpois(n = 10, lambda = 1)
+rpois(n = 10, lambda = 3)
+rpois(n = 10, lambda = 5)
+```
+
+```{r,echo=F, fig.height=3, fig.width=3}
+hist(rpois(n = 1000,lambda = 1 ), breaks=5)
+```
+:::
+
+::: {.column width="50%"}
+```{r, fig.height=3, fig.width=3}
+set.seed(123)
+hist(rpois(n = 1000,lambda = 3 ), breaks=5)
+hist(rpois(n = 1000,lambda = 5 ), breaks=10)
+```
+:::
+:::::
+
+## The beach Poisson model
+
+```{r, echo=T}
+mod2 <- glm(Richness ~ NAP, data=beach,
+            family="poisson")
+summary(mod2)
+```
+
+::: aside
+Remember, coefficients now are at the link function scale, not the response/real
+data scale. Link function for the Poisson is log!
+:::
+
+## The beach Poisson model
+
+```{r}
+plot(ggpredict(mod2), show_data = T) +
+  geom_smooth(data=beach, aes(x=NAP, y=Richness), method="lm", se=F)
+```
+
+## All GLMs have:
+
+\
+
+A linear term to specify the desired dependency on predictor variables:
+
+$$y = \alpha + \beta*x + ... $$
+
+\
+
+And a **probability distribution** that describes the model from which the
+dependent variable is generated.
+
+-   Normal, Poisson, binomial, negative binomial, gamma, beta, tweedie, etc.
+
+\
+
+A **link function** to scale the linear term to the correct range of values for
+the distribution that was chosen.
+
+## The binomial 0/1
+
+\
+
+Binary data: survived x died, predated x not predated, yes x no.
+
+Bernoulli distribution.
+
+Example of logistic curves
+
+```{r, fig.height=7, fig.width=6}
+set.seed(123)
+x <- runif(1000)
+logit.y <- -3 + 5*x 
+p.y <- arm::invlogit(logit.y)
+y <- rbinom(1000, 1, p=p.y)
+plot(y~x, ylab = "Probability of something", xlab="Envirnoment")
+curve(arm::invlogit(0 + 5*x), add=T, col="orange",
+      lwd=4) # the curve that adjusts the data
+curve(arm::invlogit(-3 + 5*x), add=T, col="tomato1",
+      lwd=4) # the curve that adjusts the data
+curve(arm::invlogit(-5 + 10*x), add=T, col="purple1",
+      lwd=3)
+curve(arm::invlogit(-5 + 20*x), add=T, col="lawngreen",
+      lwd=3)
+```
+
+## Example Bernoulli
+
+```{r}
+set.seed(1)
+datab <- createData(family=binomial(), numGroups = 1, randomEffectVariance = 0,
+                    fixedEffects = -2, intercept=1)
+datab$survival <- datab$observedResponse
+datab$temperature <- datab$Environment1
+```
+
+::::: columns
+::: {.column width="50%"}
+Survival probability of individuals with temperature
+
+```{r}
+ggplot(datab, aes(x=temperature, y=survival)) + 
+  geom_point(alpha=0.3) +
+  annotate("text", x=0, y=0.5, label="?", size=50, col=2)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T}
+modb <- glm(survival ~ temperature, data=datab,
+            family="binomial")
+summary(modb)
+```
+:::
+:::::
+
+::: aside
+Remember: coefficients in `summary` are in the logit link function.
+:::
+
+## Example Bernoulli
+
+```{r}
+plot(ggpredict(modb), show_data=T)
+```
+
+## Binomial proportion N/K
+
+Data: Number of successes (N) among the attempts (K) -\> Proportion of
+successes.
+
+Many Bernoulli grouped.
+
+Ex: Predation intensity: Proportion of predated catterpillars with the distance
+to the forest.
+
+::::: columns
+::: {.column width="50%"}
+```{r}
+set.seed(1)
+databp <- createData(family=binomial(), numGroups = 1, randomEffectVariance = 0,
+                    fixedEffects = -2, intercept=1, binomialTrials = 15)
+databp$predated <- databp$observedResponse1
+databp$not_predated <- databp$observedResponse0
+databp$distance <- databp$Environment1
+
+kable(head(databp |> dplyr::select(ID, predated, not_predated, distance)))
+```
+:::
+
+::: {.column width="50%"}
+```{r}
+ggplot(databp, aes(x=distance, y=predated/(predated+not_predated))) +
+  geom_point() + ylim(0,1)
+```
+:::
+:::::
+
+## Example Binomial proportion
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+modbp <- glm(cbind(predated, not_predated) ~ distance, data=databp,
+             family="binomial")
+summary(modbp)
+```
+:::
+
+::: {.column width="50%"}
+```{r}
+plot(ggpredict(modbp,terms="distance [all]"), show_data = T) +
+  scale_y_continuous(name="Predation probability %",
+                     limits = c(0,1), breaks=seq(0,1,0.2),
+                     labels = seq(0,100,20))
+```
+:::
+:::::
+
+## Other useful distributions for ecological data
+
+-   **Negative binomial**: count data (like the Poisson) but with parameter to
+    deal with "extra" dispersion/variance
+
+-   **Gamma**: For positive continous data.
+
+-   **Tweedie**: Mixture of binomial and gamma. Good for biomass data, when
+    there are zeros and positive continous data.
+
+-   **Beta**: for values that must be between 0 and 1 but are not from
+    proportions (binomial proportion).
+
+```{r, fig.width=12, fig.height=4}
+layout(matrix(c(1,2,3,4), nrow=1,ncol=4))
+hist(rnbinom(1000, size = 1/0.2, mu=10 ), main="Neg Binomial")
+hist(rgamma(1000,  shape = 1/0.2, scale=0.2*10),main="Gamma")
+library(tweedie)
+hist(rtweedie(n=1000, mu=1, phi=1, xi=1.1), breaks=23, main="Tweedie")
+hist(rbeta(1000, shape1=0.7*20, shape2=(1-0.7)*20),main="Beta")
+```
+
+# Residual check for GLMs
+
+## Residuals
+
+There are many types of residuals, the most important ones for now:
+
+\
+
+-   Raw residuals (observed - predicted): $resid = y_i - \hat\mu_i$
+
+\
+
+-   **Pearson residuals**: take into account the conditional variance of the
+    response (remember many GLMs have specific mean-variance relations)
+
+\
+
+Pearson residual for GLM Poisson:
+
+$$
+resid_{p} = \frac{y_i - \hat\mu_i}{\sqrt{\hat\mu_i}}
+$$
+
+::: aside
+Scale quantile residuals come next...
+:::
+
+## Poisson residuals
+
+```{r, fig.height=4, fig.width=10}
+set.seed(1)
+data.res <- createData(20, family = poisson(),
+                       intercept = 2, randomEffectVariance = 0)
+mod <- glm(observedResponse ~ Environment1, data=data.res, family="poisson") 
+data.res$pred <- predict(mod, type="response")
+data.res$raw.resid <- data.res$observedResponse- data.res$pred
+data.res$pearson.resid <- residuals(mod, type="pearson")
+
+plot(ggpredict(mod), show_data = T)  +
+  geom_segment(data = data.res, aes(xend=Environment1,x=Environment1,
+                                    y=observedResponse,
+                   yend=pred), linetype="dashed", inherit.aes=F, col="2")+
+ggplot(data.res, aes(y=raw.resid, x=Environment1)) + geom_point() +
+  geom_hline(yintercept=0, col="red") +
+ggplot(data.res, aes(y=pearson.resid, x=Environment1)) + geom_point() +
+  geom_hline(yintercept=0, col="red")
+```
+
+::: aside
+For Poisson Meam = variance, thus, Pearson residuals control for "natural"
+larger residuals for larger means.
+:::
+
+::: notes
+If you remember from the residual analysis of the LMMs there was one plot saying
+"Pearson residuals", what are those?
+:::
+
+## The classical plots
+
+GLM: Richness \~ NAP
+
+```{r, fig.height=5.5, fig.width=6}
+par(mfrow=c(2,2))
+plot(mod2)
+par(mfrow=c(1,1))
+```
+
+::: aside
+Ignoring repeated measures per beach for now.
+:::
+
+## The problem with Pearson residuals
+
+::::: columns
+::: {.column width="25%"}
+\
+
+Which of the line of residuals is from a model:
+
+-   Wrongly specified?
+
+-   Perfectly specified?
+
+Can you diagnose what the "problem" in the wrong model is?
+:::
+
+::: {.column width="75%"}
+```{r, fig.height=6, fig.width=7}
+library(lme4)
+
+par(mfrow=c(2,3))
+set.seed(4)
+overdispersedData = createData(sampleSize = 250, overdispersion = 0,
+                               quadraticFixedEffects = -2, family = poisson())
+fittedWrong <- glmer(observedResponse ~ Environment1 + (1|group) , family = "poisson", data = overdispersedData)
+figs1 <- check_model(fittedWrong)
+
+plot(predict(fittedWrong), 
+     resid(fittedWrong, type = "pearson") , main = "Pearson", ylab = "Residual", xlab = "Predicted")
+plot(predict(fittedWrong), resid(fittedWrong, type = "response") , main = "Raw residuals" , ylab = "Residual", xlab = "Predicted")
+plot(figs1$HOMOGENEITY, ylab="sqrt Pearson Residual", xlab="Predicted",
+     main= "sqrt Pearson")
+
+testData = createData(sampleSize = 250, intercept = 0, overdispersion = 0, family = poisson(), randomEffectVariance = 0)
+fittedModel <- glmer(observedResponse ~ Environment1 + (1|group) , family = "poisson", data = testData)
+figs2 <- check_model(fittedModel)
+
+plot(predict(fittedModel), resid(fittedModel, type = "pearson") , main = "Pearson", ylab = "Residual", xlab = "Predicted")
+plot(predict(fittedModel), resid(fittedModel, type = "response") , main = "Raw residuals" , ylab = "Residual", xlab = "Predicted")
+plot(figs2$HOMOGENEITY, ylab="sqrt Pearson Residual", xlab="Predicted",
+     main= "sqrt Pearson")
+```
+:::
+:::::
+
+::: notes
+Response: row 1 "wrong model"; row 2 "correct model"
+:::
+
+::: notes
+Misspecifications in GLM(M)s cannot reliably be diagnosed with standard residual
+plots. Even with pearson residuals. We have to create other tools and ways to
+check those models. For this example, the problem in the wrong model is that it
+is missing a quadratic effect -\> it creates heteroscedasticity, shomething that
+should be easily identifyied in LMs but not in GLMs
+:::
+
+## Scaled quantile residuals
+
+\
+
+-   The DHARMa approach! Simulating from the model
+
+-   Standardized residuals between 0 and 1 for ANY model/distribution -
+    interpreted the SAME way:
+
+> If your model is correctly specified, i.e. your have the "data-generating
+> process", scaled quantile residuals should present a uniform "flat"
+> distribution between 0 and 1, and uniformity in y direction if we plot agains
+> predictors (or fitted values)
+
+Values:\
+
+- Scaled residual of 0.5: half of the simulated data are higher than the
+observed value, and half of them lower.\
+
+- Scale residual of 0.99: nearly all simulated data are lower than the observed
+value.
+
+::: aside
+The `performance` package also uses `DHARMa` residual functions for more
+complicated models.
+:::
+
+## The DHARMa plots
+
+The correctly specified model from before
+
+```{r,echo=T, eval=F }
+res <- simulateResiduals(fittedModel)
+plot(res)
+```
+
+```{r, fig.width=10, fig.height=6 }
+res <- simulateResiduals(fittedModel)
+plot(res)
+```
+
+::: notes
+4 tests in those plots: uniformity, dispersion, outliers, quantiles (flat lines)
+:::
+
+## The DHARMa plots
+
+The model missing a quadratic effect from before
+
+```{r, echo=T,echo=T, fig.width=10, fig.height=6 }
+resWrong <- simulateResiduals(fittedWrong) 
+plot(resWrong)
+```
+
+## Uniformity assumption
+
+KS-test to detect overall deviations from the expected uniform distribution.
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+testUniformity(res, plot = F)
+```
+
+```{r,fig.height=3.5, fig.width=3.5}
+plotQQunif(res, testDispersion = F, testOutliers = F)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T}
+testUniformity(resWrong, plot = F) 
+```
+
+```{r,fig.height=3.5, fig.width=3.5}
+plotQQunif(resWrong, testDispersion = F, testOutliers = F) 
+```
+:::
+:::::
+
+::: aside
+Non-uniform residuals may have many different causes! We need to look further
+:::
+
+## Missing predictor
+
+::::: columns
+::: {.column width="40%"}
+```{r,echo=T, fig.height=4, fig.width=4}
+set.seed(1)
+data = createData(sampleSize = 200, 
+                  intercept = 1, 
+                  fixedEffects = c(1,0.8), overdispersion = 0, 
+                  family = poisson(), randomEffectVariance = 0)
+fittedModel <- glm(observedResponse ~ Environment1,
+                     family = "poisson", data = data)
+resMis <- simulateResiduals(fittedModel = fittedModel)
+plotQQunif(resMis)
+```
+:::
+
+::: {.column width="60%"}
+```{r, fig.height=7, fig.width=4}
+layout(matrix(c(1,2),2, 1))
+#layout.show()
+plotResiduals(resMis, form = data$Environment1)
+plotResiduals(resMis, form = data$Environment2)
+```
+:::
+:::::
+
+::: notes
+This is an example that sometimes you should plot your residuals agains
+variables that are not in your model - if you have them, of course.
+:::
+
+## Dispersion problems
+
+Testing for over/underdispersion
+
+:::::: columns
+::: {.column width="50%"}
+DHARMa simulation-based test
+
+```{r, echo=T,fig.height=3, fig.width=3.5}
+# model missing predictor
+testDispersion(resMis, plot=F)
+```
+:::
+
+:::: {.column width="50%"}
+Pearson Chi-square test (only for GLMs)
+
+```{r, echo=T}
+testDispersion(resMis, type = "PearsonChisq")
+```
+
+\
+
+::: {style="color:red"}
+What do you do with these results?
+:::
+::::
+::::::
+
+::: aside
+Dispersion parameter should be around 1; < 1 means underdispersion; > 1 means overdispersion.
+:::
+
+::: notes
+THe most obvious answer, if you didn't know the problem here is because of a
+missing predictor, would be change to a different model distribution, for
+example from the Poisson to the Negative Binomial. But in doing so, without
+investigating further the causes of these overdispersion, you would maybe have a
+better residual fit, but not a better understanding of your study.
+:::
+
+## Dispersion problems
+
+\
+Over/underdispersion means that residual variance is larger/smaller than
+expected under the fitted model.
+
+Over/underdispersion may arise from many different causes:
+
+\
+
+-   Missing predictos (as we saw before)
+
+-   Heteroscedasticity
+
+-   Zero-inflation
+
+-   "real" over/underdispersion
+
+::: aside
+Before assuming "real" over/underdispersion, try to exclude the other 3 possible
+causes.
+:::
+
+## Heteroscedasticity
+
+GLM(M)s may also present heteroscedasticity:
+
+```{r}
+set.seed(5) # ok with intercept 0
+testData = createData(sampleSize = 500, intercept = 0.5,  
+                      overdispersion = function(x){
+                        return(rnorm(length(x), sd = 1 * abs(x)))}, 
+                      family = poisson(), randomEffectVariance = 0)
+# ggplot(testData, aes(x=Environment1, y=observedResponse))+
+#   geom_point() +
+#   geom_smooth(method="glm", method.args = list(family="poisson"))
+```
+
+```{r, echo=T, fig.height=6, fig.width=10}
+fittedModel <- glm(observedResponse ~ Environment1 , family = "poisson", data = testData)
+
+res <- simulateResiduals(fittedModel = fittedModel)
+plot(res)
+```
+
+::: notes
+You see there is a problem, but you don't see very well the heteroscedasticity
+from this standard plot.
+:::
+
+## Extra plot for heteroscedasticity
+
+```{r, echo=T}
+plotResiduals(res, absoluteDeviation = T)
+```
+
+## Correcting heteroscedasticity
+
+```{r, echo=T, fig.height=4, fig.width=6}
+library(glmmTMB)
+fittedModel2 <- glmmTMB(observedResponse ~ Environment1 , 
+                        dispformula = ~ Environment1,
+                        family = nbinom2(), data = testData)
+
+res2 <- simulateResiduals(fittedModel2)
+plot(res2)
+```
+
+::: aside
+We can't model dispersion term with a Poisson, so we changed the distribution to
+Negative Binomial and included the dispersion formula.
+:::
+
+## Extra plot for heteroscedasticity
+
+```{r, echo=T}
+plotResiduals(res2, absoluteDeviation = T)
+```
+
+## Zero-inflation
+
+More 0s in the data than expected by the model.
+
+::::: columns
+::: {.column width="40%"}
+```{r}
+testData = createData(sampleSize = 500, intercept = 2, fixedEffects = c(1),
+                      overdispersion = 0, family = poisson(), 
+                      quadraticFixedEffects = c(-3), 
+                      randomEffectVariance = 0,
+                      pZeroInflation = 0.6)
+
+#par(mfrow = c(1,2))
+plot(testData$Environment1, testData$observedResponse, xlab = "Envrionmental Predictor", 
+     ylab = "Response")
+#hist(testData$observedResponse, xlab = "Response", main = "")
+```
+
+```{r, echo=T}
+mod0 <- glm(observedResponse ~ Environment1 + I(Environment1^2), 
+                     family = "poisson", data = testData)
+```
+:::
+
+::: {.column width="60%"}
+```{r, fig.width=6}
+mod0 <- glm(observedResponse ~ Environment1 + I(Environment1^2), 
+                     family = "poisson", data = testData)
+
+res0 <- simulateResiduals(mod0)
+plot(res0)
+```
+:::
+:::::
+
+::: aside
+A model residual can also have too few zeros, or too munch or too few of other
+values...
+:::
+
+## Zero-inflation
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T, fig.height=3}
+testDispersion(mod0)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T, fig.height=3}
+testZeroInflation(mod0)
+```
+:::
+:::::
+
+::: notes
+In real data, it may be hard to separate what is causing what, that is if
+overdispersion is resulting in significant test of excess of zeros or if excess
+of zeros is resulting in significant test of overdispersion. to solve it, better
+to fit and compare models that account for each problem.
+:::
+
+## Correcting zero-inflation
+
+```{r, echo=T, eval=F}
+mod0.correct <- glmmTMB(observedResponse ~ Environment1 + I(Environment1^2), 
+                        ziformula = ~1 , family = "poisson", data = testData)
+summary(mod0.correct)
+
+```
+
+::::: columns
+::: {.column width="35%"}
+```{r}
+mod0.correct <- glmmTMB(observedResponse ~ Environment1 + I(Environment1^2), 
+                        ziformula = ~1 , family = "poisson", data = testData)
+summary(mod0.correct)
+
+```
+:::
+
+::: {.column width="65%"}
+```{r, fig.width=6}
+res0.correct <- simulateResiduals(mod0.correct)
+plot(res0.correct)
+```
+:::
+:::::
+
+::: aside
+Excess of zeros can also be caused by some predictors. You can model it with
+`ziformula` in `glmmTMB`.
+:::
+
+## "Real" Overdispersion
+
+::::: columns
+::: {.column width="40%"}
+```{r, echo=T}
+data <- createData(overdispersion = 1, family = poisson(),
+                   randomEffectVariance = 0)
+mod <- glm(observedResponse ~ Environment1, family="poisson", data=data)
+plot(ggpredict(mod), show_data = T)
+```
+:::
+
+::: {.column width="60%"}
+```{r, echo=T, fig.width=6}
+res <- simulateResiduals(mod)
+plot(res)
+```
+:::
+:::::
+
+## "Real" Overdispersion
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+testDispersion(res, plot=F)
+testZeroInflation(res,plot=F)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T}
+plotResiduals(res, form=data$Environment1)
+```
+:::
+:::::
+
+## "Real" overdispersion
+
+Modeling with a zero inflated model
+
+::::: columns
+::: {.column width="40%"}
+```{r, echo=T}
+mod0 <- glmmTMB(observedResponse ~ Environment1,
+                ziformula = ~1, data=data,
+                family="poisson")
+summary(mod0)
+```
+:::
+
+::: {.column width="60%"}
+```{r, fig.width=6}
+plot(simulateResiduals(mod0))
+```
+:::
+:::::
+
+## "Real" overdispersion
+
+Modeling with a negative binomial distribution
+
+::::: columns
+::: {.column width="40%"}
+```{r, echo=T}
+modnb <- glmmTMB(observedResponse ~ Environment1, data=data,
+                family=nbinom2())
+summary(modnb)
+
+```
+:::
+
+::: {.column width="60%"}
+```{r, fig.width=6}
+plot(simulateResiduals(modnb))
+```
+:::
+:::::
+
+## Comparing predictions for
+
+-   Model ignoring overdispersion (Poisson)
+
+-   Model using zero inflation
+
+-   Model taking into account overdispersion (Negative Binomial)
+
+```{r, fig.width=10}
+preds <- bind_rows(list(modPoisson = as.data.frame(ggpredict(mod, terms = "Environment1")),
+               modZeroInf = as.data.frame(ggpredict(mod0, terms = "Environment1")),
+               modNegBin = as.data.frame(ggpredict(modnb, terms = "Environment1"))),
+          .id="model")
+ggplot(preds, aes(x=x, y=predicted,col=model, fill=model)) +
+  geom_point(data=data, inherit.aes = F, aes(x=Environment1, y=observedResponse))+
+  geom_line() +
+  geom_ribbon(aes(ymin=conf.low,ymax=conf.high), alpha=0.3, col=NA) +
+  facet_grid(~model) +
+  theme(legend.position = "none")
+```
+
+::: aside
+NegBin e Poisson have the same mean curve; ZeroInf has higher intercept mean
+curve
+:::
+
+## "Real" underdispersion
+
+::::: columns
+::: {.column width="40%"}
+```{r}
+data <- createData(randomEffectVariance = 0,
+                   family=binomial(), binomialTrials = 10)
+ggplot(data, aes(y=observedResponse1,x=Environment1 )) + geom_point() +
+  geom_smooth(method="glm", method.args = list(family="poisson"))
+```
+
+```{r}
+modU <- glm(observedResponse1~Environment1, data=data, family=poisson())
+#summary(modU)
+```
+
+```{r, echo=T, eval=F, fig.width=8}
+resU <- simulateResiduals(modU)
+plot(resU)
+testDispersion(resU, plot=F)
+```
+
+:::
+
+::: {.column width="60%"}
+```{r, echo=F, fig.width=8}
+resU <- simulateResiduals(modU)
+plot(resU)
+testDispersion(resU, plot=F)
+```
+:::
+:::::
+
+::: aside
+The plot for the data and the GLM model curve looks okayish, right? But the residuals...
+:::
+
+
+
+## "Real" underdispersion
+
+Modeling with a Conway-Maxwell-Poisson distribution
+ 
+::::: columns
+::: {.column width="40%"}
+```{r, echo=T}
+modCMP <- glmmTMB(observedResponse1 ~ Environment1, data=data,
+                  family=compois())
+summary(modCMP)
+```
+:::
+
+::: {.column width="60%"}
+```{r, fig.width=8}
+resCMP <- simulateResiduals(modCMP)
+plot(resCMP)
+testDispersion(resCMP, plot=F)
+```
+:::
+:::::
+
+
+
+## Comparing predictions for
+
+-   Model ignoring underdispersion (Poisson)
+
+-   Model taking into account underdispersion (Conway-Maxwell-Poisson)
+
+```{r, fig.width=8}
+preds <- bind_rows(list(modPoisson = as.data.frame(ggpredict(modU, terms = "Environment1")),
+               modCMP = as.data.frame(ggpredict(modCMP, terms = "Environment1"))),
+          .id="model")
+ggplot(preds, aes(x=x, y=predicted,col=model, fill=model)) +
+  geom_point(data=data, inherit.aes = F, aes(x=Environment1, y=observedResponse1))+
+  geom_line() +
+  geom_ribbon(aes(ymin=conf.low,ymax=conf.high), alpha=0.3, col=NA) +
+  facet_grid(~model) +
+  theme(legend.position = "none")
+```
+
+::: aside
+Both models predict the same mean curve, but model CMP has narrower confidence
+intervals.
+:::
+
+## Now, the outliers
+
+::::: columns
+::: {.column width="50%"}
+
+\
+
+**Outliers** in DHARMa mean: data points that are outside the range of simulated
+values, that is, scaled quantile residuals at 0 and 1.
+
+\
+
+Careful interpretation - there is no way to know how much these values deviate
+from the model expectation.
+
+```{r, echo=T, eval=F}
+# model Poisson with overdispersion
+testOutliers(simulateResiduals(mod, n=250)) # 250 simulations is the defaults
+```
+
+:::
+
+::: {.column width="50%"}
+```{r, fig.height=3, fig.width=4}
+testOutliers(simulateResiduals(mod, n=250)) # 250 simulations is the defaults
+```
+
+:::
+:::::
+
+## Now, the outliers
+
+Number of outliers decrease with number of simulations.
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T, fig.height=3, fig.width=4}
+testOutliers(simulateResiduals(mod, n=1000))
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T, fig.height=3, fig.width=4}
+testOutliers(simulateResiduals(mod, n=10000))
+```
+:::
+:::::
+
+## WARNINGS
+
+\
+
+1)  **No residual pattern does not “prove” that the model is correct**
+
+2)  ::: {style="color: red"}
+    **Once a residual effect is statistically significant, look at the magnitude
+    to decide if there is a problem**:
+
+    -   significance is NOT a measure of the strength of the residual pattern,
+        it is a measure of the signal/noise ratio.
+    :::
+
+3)  **A residual pattern does not indicate that the model is unusable**
+
+\
+
+**CONCLUSION**
+
+DHARMa only **flags** a difference between the observed and expected data - the
+user has to decide whether this difference is actually a problem for the
+analysis!
+
+::: aside
+See more of it in the `DHARMa` Vignette.
+:::
+
+::: notes
+See vignette again
+:::
+
+# GLMMs
+
+## Just include REs, right?
+
+\
+
+```{r, echo=T, fig.height=6, fig.width=8}
+modrich <- glmer(Richness ~ NAP + (NAP|Beach), data=beach,
+                 family="poisson")
+```
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+plot(ggpredict(modrich), show_data = T) + ylim(0,65)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T}
+plot(ggpredict(modrich, terms=c("NAP", "Beach"), type = "random"), 
+               show_data = T)  + ylim(0,65)
+```
+:::
+:::::
+
+## GLMM residuals
+
+```{r,echo=T, fig.width=8, fig.height=6}
+res <- simulateResiduals(modrich)
+plot(res)
+```
+
+## GLMM residuals
+
+:::::: columns
+::: {.column width="34%"}
+Residual X NAP
+
+```{r, echo=T}
+plotResiduals(res, form=beach$NAP)
+```
+:::
+
+::: {.column width="33%"}
+Residual X Exposure
+
+```{r, echo=T}
+plotResiduals(res, form=beach$Exposure)
+```
+:::
+
+::: {.column width="33%"}
+Residual X Beach
+
+```{r, echo=T}
+plotResiduals(res, form=as.factor(beach$Beach))
+```
+:::
+::::::
+
+OPS! It seems we missed a predictor...
+
+## Adding the predictor
+
+```{r, echo=T, fig.height=6, fig.width=8}
+beach$Exposure.f <- as.factor(beach$Exposure)
+modrich2 <- glmer(Richness ~ NAP + Exposure.f + (NAP|Beach), data=beach,
+                 family="poisson")
+```
+
+```{r, echo=T, fig.width=6}
+plot(ggpredict(modrich2, terms=c("NAP", "Exposure.f")), show_data = T)
+```
+
+## Predictions for each beach
+
+```{r, echo=T, fig.width=12}
+library(patchwork) # to combine many ggplot figures
+plot(ggpredict(modrich2, terms=c("NAP", "Beach [2]","Exposure.f [8]"), type = "random"), show_data = T, color="red") + ggtitle("Exposure 8") + ylim(0,67)+
+plot(ggpredict(modrich2, terms=c("NAP", "Beach [1,5,8,9]","Exposure.f [10]"),type = "random"), show_data = T)+ ggtitle("Exposure 10")+ ylim(0,67) +
+plot(ggpredict(modrich2, terms=c("NAP", "Beach [3,4,6,7]","Exposure.f [11]"), type = "random"), show_data = T)+ ggtitle("Exposure 11")+ ylim(0,67)
+```
+
+::: aside
+Exposure 8 is represented by only ONE beach, should we trust its values as much
+as we trust the other exposures?
+:::
+
+::: notes
+Show the differences among beaches for exposure 10 and 12 - much more
+variability among beaches in exposure 10.
+:::
+
+## GLMM Residuals
+
+```{r, echo=T, fig.height=6, fig.width=8}
+res2 <- simulateResiduals(modrich2)
+plot(res2)
+```
+
+## GLMM Residuals
+
+:::::: columns
+::: {.column width="34%"}
+Residual X NAP
+
+```{r, echo=T}
+plotResiduals(res2, form=beach$NAP)
+```
+:::
+
+::: {.column width="33%"}
+Residual X Exposure
+
+```{r, echo=T}
+plotResiduals(res2, form=beach$Exposure.f)
+```
+:::
+
+::: {.column width="33%"}
+Residual X Beach
+
+```{r, echo=T}
+plotResiduals(res2, form=as.factor(beach$Beach))
+```
+:::
+::::::
+
+## GLMM Residuals
+
+::::: columns
+::: {.column width="40%"}
+```{r, echo=T}
+plot(check_predictions(modrich2)) + theme(legend.position = "bottom")
+```
+:::
+
+::: {.column width="60%"}
+```{r, echo=T, fig.width=6}
+plot(check_normality(modrich2, effects="random"))
+```
+:::
+:::::
+
+# Wait... there is ONE last thing
+
+## Conditional x Unconditional simulations
+
+\
+
+Our LMM/GLMM has two levels of stochasticity
+
+-   lower or between group level: the random intercepts $Normal(0,\sigma^2_a)$
+
+-   higher or observation or within group level: the individual observation,
+    e.g. $Poisson(\mu)$
+
+When you simulate from your model (as if it was the data-generating process) to
+generate `DHARMa` residuals, you can do it in two ways:
+
+-   **UNCONDITIONAL** simulation: Re-simulate all stochastic levels. Test the
+    model structure as a whole. But has lower power in detecting problems,
+    especially for `testDispersion()`.
+
+-   **CONDITIONAL** simulation: Re-simulate only the higher level. Test the
+    higher level model structure. But may have influence of biased fitted REs.
+
+::: aside
+Currently, `DHARMa` default is **unconditional** residuals, but it will change
+in the next version to **conditional**.
+:::
+
+## Conditional x Unconditional residuals
+
+Code for `lme4`: `glmer` and `lmer` models.
+
+::::: columns
+::: {.column width="50%"}
+Unconditional residuals
+
+```{r, echo=T,fig.width=6}
+resU <- simulateResiduals(modrich2, re.form=~0) # default
+plot(resU)
+```
+:::
+
+::: {.column width="50%"}
+Conditional residuals
+
+```{r, echo=T, fig.width=6}
+resC <- simulateResiduals(modrich2, re.form=NULL) # default
+plot(resC)
+```
+:::
+:::::
+
+::: aside
+We recommend to check both residuals patterns, but some packages
+don't allow unconditional simulations.
+:::
+
+## Conditional x Unconditional residuals
+
+\
+
+Dispersion tests
+
+::::: columns
+::: {.column width="50%"}
+Unconditional residuals
+
+```{r, echo=T,fig.width=6}
+testDispersion(resU, plot=F)
+```
+:::
+
+::: {.column width="50%"}
+Conditional residuals
+
+```{r, echo=T, fig.width=6}
+testDispersion(resC, plot=F)
+```
+:::
+:::::
+
+::: aside
+Unconditional residuals tendo to show **underdispersion** problem, but this is more related to lower power. More about it soon in **Leite et al. *in prep*.**
+:::
+
+# 
+
+
+
+## Good references
+
+\
+
+- [Leite et al. 2025. Dispersion tests in generalised linear mixed-effects models - a methods comparison and practical guide. Preprint on EcoEvoRxiv.](https://ecoevorxiv.org/repository/view/10807/)
+
+-   [Advanced Regression Models Course at
+    UR](https://theoreticalecology.github.io/AdvancedRegressionModels/4A-GLMs.html)
+
+-   [Bolker et al. 2009.Generalized linear mixed models: a practical guide for ecology and evolution.](https://www.cell.com/trends/ecology-evolution/abstract/S0169-5347(09)00019-6?_returnURL=https%3A%2F%2Flinkinghub.elsevier.com%2Fretrieve%2Fpii%2FS0169534709000196%3Fshowall%3Dtrue) 
+
+-    [Bolker. GLMM-FAQ](https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html)
+
+- [Harrison. 2018. A brief introduction to mixed effects modelling and multi-model inference in ecology](https://peerj.com/articles/4794/)
+
+- [Harrison. 2014. Using observation-level random effects to model overdispersion in count data in ecology and evolution](https://peerj.com/articles/616)
+
+- [Harrison. 2015. A comparison of observation-level random effect and Beta-Binomial models for modelling overdispersion in Binomial data in ecology & evolution](https://peerj.com/articles/1114)

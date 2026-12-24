@@ -1,0 +1,82 @@
+/*-- scss:defaults --*/
+
+/*-- scss:rules --*/
+
+/* ── TITLE SLIDE ─────────────────────────────────────── */
+#title-slide h1.title {
+  font-family: 'Poppins', sans-serif !important;
+  font-size: 92px !important;
+}
+
+#title-slide p.subtitle {
+  font-family: 'Poppins', sans-serif !important;
+  font-size: 45px !important;
+}
+
+#title-slide p.author,
+#title-slide p.date {
+  font-family: Arial, sans-serif !important;
+  font-size: 25px !important;
+}
+
+/* ── SECTION SLIDES (# heading) ──────────────────────── */
+.reveal h1 {
+  font-family: 'Poppins', sans-serif !important;
+  font-size: 92px !important;
+}
+
+/* ── REGULAR SLIDE TITLES (## heading) ───────────────── */
+.reveal h2 {
+  font-family: 'Poppins', sans-serif !important;
+  font-size: 45px !important;
+}
+
+/* ── ALL BODY TEXT ───────────────────────────────────── */
+.reveal p,
+.reveal li,
+.reveal td,
+.reveal span {
+  font-family: Arial, sans-serif !important;
+  font-size: 25px !important;
+}
+
+/* ── CODE INPUT & OUTPUT ─────────────────────────────── */
+.reveal pre,
+.reveal pre code,
+.reveal pre code.sourceCode,
+.reveal pre code.sourceCode span,
+.reveal div.sourceCode,
+.reveal div.sourceCode pre,
+.reveal div.sourceCode pre code,
+.reveal div.sourceCode pre code span {
+  font-size: 1rem !important;
+  line-height: 1.4 !important;
+}
+
+/* ── DHARMa PLOTS SLIDE ──────────────────────────────── */
+#the-dharma-plots {
+  .quarto-figure { margin-bottom: 0; }
+  .cell img      { margin-bottom: 0; }
+  .small-sub p   { margin-top: 0; }
+}
+
+.reveal .small-sub,
+.reveal .small-sub p,
+.reveal .small-sub li,
+.reveal .small-sub span {
+  font-size: 18px !important;
+}
+
+/* ── FIGURE SPACING ──────────────────────────────────── */
+.reveal .cell img      { margin: 0; }
+.reveal .quarto-figure { margin-bottom: 0; }
+.reveal .cell          { margin-bottom: 0; }
+
+/* ── STACKED FRAGMENTS ───────────────────────────────── */
+.reveal .r-stack {
+  grid-template-columns: minmax(0, 1fr);   /* track can't exceed the column */
+}
+.reveal .r-stack > * {
+  margin: 0;      /* also kills the vertical centring gap from before */
+  min-width: 0;   /* lets the item shrink below its content width */
+}

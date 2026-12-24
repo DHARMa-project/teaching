@@ -1,0 +1,1437 @@
+---
+title: "Diagnóstico de modelos lineares (mistos) com DHARMa" 
+author:
+  - name: Melina de Souza Leite
+    id: Post Doc
+    url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite
+    affiliation: 
+      - name: Postodoctoral Researcher
+        url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite
+      - name: University of Regensburg
+        url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig
+format:
+  revealjs:
+    theme:  [default, default_melina.scss]
+    #css: styles.css   # custom css file
+    #embed-resources: true
+    chalkboard: true
+    slide-number: true
+    pointer:
+      - # set pointer configuration options here
+revealjs-plugins:
+  - pointer
+editor: 
+  markdown: 
+    wrap: 80
+---
+
+```{r, echo=F}
+knitr::opts_chunk$set(cache = T, fig.align = 'center', fig.height = 4, 
+                      fig.width = 4)
+library(knitr)
+library(DHARMa)
+library(tidyverse)
+library(cowplot)
+theme_set(theme_cowplot() + theme(panel.background = element_rect(color="black")))
+```
+
+## About me
+
+\
+
+- Postdoc at the Theoretical Ecology lab at the University of Regensburg.
+
+    - Diagnostics of GLMMs using `DHARMa` (R package).
+
+-   PhD (USP) and Master's in Ecology (UFRJ).\  
+
+-   MBA in Environmental Management/ MBA in Data Science.
+
+Interests
+
+-   Landscape Ecology, Community Ecology, Forest Ecology.\
+-   Applied Ecology and Conservation Biology.\
+-   Ecological Statistics & Data Science.\
+-   Open science.\
+-   Climbing, hiking, mountains, and Nature.
+
+::: aside
+[University of Regensburg](https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/dr-melina-de-souza-leite) /
+[\@melinaleite.bsky.social](https://bsky.app/profile/melinaleite.bsky.social) /
+[Google
+Scholar](https://scholar.google.com.br/citations?user=LAQCSXkAAAAJ&hl=pt-BR) /
+[GitHub](https://github.com/melina-leite)
+:::
+
+## Workshop approach
+
+\
+
+
+
+## **NOT** part of the workshop:
+
+\
+
+-   Teaching R
+
+\
+
+-   Teaching basic stats, schools of inference (e.g., frequentist, bayesian,
+    maximum likelihood, causal inference)
+
+\
+
+-   This is not a substitute for formal courses in data analysis and statistics
+
+## Content
+
+::::: columns
+::: {.column width="50%"}
+**Tuesday: 10-12h + 14-16h**
+
+-   LMs
+
+-   Classic residuals, and model diagnostics
+
+-   Heteroscedasticity
+
+-   Non-independence: spatial, temporal, phylogenetic autocorrelation
+
+-   `DHARMa` residual approach
+
+-   Non-independence: grouping variable -\> LMMs
+
+-   Fixed or Random?
+:::
+
+::: {.column width="50%"}
+**Wednesday: 10-12h +  14-15h**
+
+-   GLMs (Poisson and Binomial)
+
+-   Other residuals for GLMs
+
+-   Dispersion problems
+
+    -   Over/underdispersion
+
+    -   Zero-inflation
+
+-   GLMMs
+
+-   Conditional x unconditional residuals
+
+
+**15-16:30h:**  
+Discussions on individual projects
+
+:::
+:::::
+
+
+
+# LMs
+
+## Linear models
+
+$$
+y_i = \alpha + \beta x_i + \epsilon_i
+$$ $$
+\epsilon_i \sim Normal(0,\sigma^2)
+$$ In R:
+
+```{r, echo=T,eval=F}
+lm(response ~ predictor)
+```
+
+```{r}
+set.seed(1)
+esdata <- createData(numGroups = 1, randomEffectVariance = 0, scale=0.5,
+                     fixedEffects = -1,
+                     family = gaussian())
+esdata$ES = esdata$observedResponse+100
+names(esdata)[3]<- "Distance_to_forest"
+```
+
+```{r}
+ggplot(esdata,aes(x=Distance_to_forest, y=ES) )+geom_point() +
+  geom_smooth(method = "lm") 
+```
+
+::: notes
+Also called linear regression, this formula is just one of the many ways you can represent the linear model as a relationship between the response variable (the one you are interested in modeling) with the predictor variable (or independend, or covariate, or explanatory). 
+Let's pretend you went to the field and sampled 100 agricultural fields
+and measured some specific Ecosystem services at different distances to the closest forest fragments.
+:::
+
+## Linear models
+
+::::: columns
+::: {.column width="40%"}
+```{r, fig.height=6, fig.width=6}
+ggplot(esdata,aes(x=Distance_to_forest, y=ES) )+geom_point() +
+  geom_smooth(method = "lm") +
+  geom_hline(yintercept = 99.967, linetype="dotted", col="red")+
+  geom_vline(xintercept = 0, linetype="dotted", col="red")
+```
+:::
+
+::: {.column width="60%"}
+```{r, echo=T}
+model <- lm(ES ~ Distance_to_forest, data=esdata)
+summary(model)
+```
+:::
+:::::
+
+::: aside
+Linear models are general cases of many statistical tests and models, such as (multiple) linear regression, ANOVA, ANCOVA.
+:::
+
+## That's it?!
+
+ 
+
+-   Are you satisfied with your LM?
+
+ 
+
+-   Is it just that? You make the figure, report and interprete the results?
+
+\
+
+-   Wait a minute, can you trust that model?
+
+::: notes
+Well, I'd say that for a good research practice and good use of statistical tools, you should not stop now! AND you SHOULD report the model validation or model checking or model assumption.
+:::
+
+::: aside
+You need to validate / check / diagnose your model before interpreting it. And, PLEASE, report that in your paper (supplementary is a good place for it!).
+:::
+
+## Every model has assumptions...
+
+\
+
+What are the **main** assumptions for a linear model?
+
+\
+
+-   **Residuals** are normally distributed
+
+\
+
+-   **Residuals** have constant/homogeneous variance
+
+\
+
+-   **Residuals** are independent
+
+::: aside
+**Atention here:** We are talking about RESIDUALS and not the response variable
+anymore!
+:::
+
+::: notes
+Every model (as a simplification of the "reality") has assumptions! Even the most simplest LM.
+When residuals are normally distributed, we have many distributions to use with GLMs (next lecture).
+When residuals don't have constant variance, we can model the variance as well.
+When residuals are not independent, depending on how they are NOT indepentend we also have different solutions (mixed-effect models, spatial, temporal or phylogenetic autocorrelation).
+
+Don't use fitdistr to decide the distribution of your response variable! It is the residual that we have to check.
+:::
+
+## Residuals of a lm
+
+::::: columns
+::: {.column width="50%"}
+```{r, fig.height=6, fig.width=6}
+esdata$pred <- predict(model)
+ggplot(esdata,aes(x=Distance_to_forest, y=ES) )+
+  geom_smooth(method = "lm") +
+  geom_segment(aes(xend=Distance_to_forest,
+                   yend=pred), linetype="dashed")+
+    geom_point(col="red", size=2) 
+```
+:::
+
+::: {.column width="50%"}
+Residuals = observed - predicted (= fitted) values
+
+```{r}
+hist(residuals(model))
+```
+:::
+:::::
+
+::: aside
+These are called raw residuals.
+:::
+
+## Residuals are normally distributed
+
+\
+
+Quantile-Quantile plot: residuals x normal quantiles
+
+```{r, echo=T, fig.height=6, fig.width=6}
+plot(model, which = 2)
+```
+
+## Residuals have constant variance
+
+::::: columns
+::: {.column width="50%"}
+Residuals x predicted/fitted values
+
+```{r, echo=T, fig.height=4, fig.width=4}
+plot(model, which = 1)
+```
+:::
+
+::: {.column width="50%"}
+$\sqrt Residuals$ x fitted values.
+
+```{r, echo=T, fig.height=4, fig.width=4}
+plot(model, which = 3)
+```
+:::
+:::::
+
+::: aside
+This assumption is also called **homogeneity of variances** or
+**homocedasticity**.
+:::
+
+## Do we have any influential point?
+
+\
+
+-   **Outlier**: non usual value in Y conditioned to the value in x (large
+    residual).
+
+-   **Leverage point**: observation relatively far from the center (mean) of x.
+
+-   **Influential point**: oultier + leverage = strongly influence the model
+    fit.
+
+
+
+::: aside
+To exclude or not outliers and/or influential points must have a reason. And be
+reported!
+:::
+
+::: notes
+Implications
+
+-   Outliers can violated normality/constant-variance assumptions
+
+-   influential points can drastically change slope or intercept
+
+Points are influential according to your model, careful when mixing extreme
+values and outliers and influential points in raw datasets.
+
+Extreme observations - potential outliers can be measurement error OR real data from your system.
+:::
+
+## Detecting influential observations
+
+::::: columns
+::: {.column width="40%"}
+
+Cook's distance
+
+```{r, echo=T, fig.height=6, fig.width=6}
+plot(model, which = 5)
+```
+:::
+
+::: {.column width="60%"}
+```{r, echo=T, eval=F}
+plot(model, which = 4)
+plot(model, which = 6)
+```
+
+```{r, echo=F, fig.height=6, fig.width=4}
+layout(matrix(c(1,2), nrow=2,ncol=1))
+par(mar=c(2,2,2,1))
+plot(model, which = 4)
+plot(model, which = 6)
+```
+:::
+:::::
+
+::: notes
+Cook's distance is a statistical measure that assesses the influence of individual data points on a linear regression model. It helps identify influential observations that significantly impact the model's coefficients and predictions. High Cook's distance values suggest that removing a data point would substantially alter the model, indicating potential problems with the data or the model's fit.
+:::
+
+## The 4 plots for lm residuals
+
+:::::: columns
+::: {.column width="50%"}
+```{r, fig.height=6, fig.width=6}
+par(mfrow = c(2,2), mar = c(4,4,2,2))
+plot(model)
+```
+:::
+
+:::: {.column width="50%"}
+::: {style="font-size: 80%;"}
+**Plot 1 - Residuals \~ predicted/fitted values**
+
+-   Check if there is a residual pattern.
+-   Points should not form a cone/funnel.
+
+**Plot 2 - Normal x residual quantiles**
+
+-   Check the normal distribution of residuals.
+-   Points should be over the diagonal line.
+
+**Plot 3 -** $\sqrt residuals$ \~ predicted values
+
+-   Check for constant variances.
+-   Points should not form a cone/funnel.
+
+**Plot 4 - cook's distance**
+
+-   Check influential observationss
+-   Points should be with the cook's distance boundaries
+:::
+::::
+::::::
+
+## Residuals check with `performance`
+
+
+```{r, echo=T, fig.height=6, fig.width=6}
+library(performance)
+check_model(model, check=c("linearity", "qq", "homogeneity", "outliers"),
+            detrend=F)
+```
+
+
+## Posterior Predictive check
+
+
+```{r,echo=T, fig.height=3, fig.width=6}
+check_model(model, check=c("pp_check"))
+```
+
+::: {style="size: smaller"}
+"simulating replicated data under the fitted model and then comparing these to
+the observed data to look for systematic discrepancies between real and
+simulated data" `help(check_predictions)`
+:::
+
+
+
+## What if you violate model's assumptions?
+
+\
+
+Consequences (depending on the type of violation and "intensity"):
+
+\
+
+-   WRONG inference!
+
+\
+
+-   Bias in parameter estimation and fitted/predicted values.
+
+\
+
+-   Very small (and wrong) standard errors and confidence intervals for the
+    estimates (larger chance of type 1 error - when tests are significant but there is no effect.
+
+## Ugly residuals 1
+
+::::: columns
+::: {.column width="40%"}
+```{r, fig.height=4, fig.width=4}
+dados <- createData(randomEffectVariance = 0,numGroups = 1, family=gaussian(),
+                    quadraticFixedEffects = 2)
+mod <- lm(observedResponse ~ Environment1, data = dados)
+
+ggplot(dados, aes(x=Environment1, y=observedResponse)) + geom_point() +
+  geom_smooth(method="lm")
+```
+:::
+
+::: {.column width="60%"}
+```{r, fig.height=6, fig.width=6}
+par(mfrow=c(2,2))
+plot(mod)
+par(mfrow=c(1,1))
+```
+:::
+:::::
+
+::: aside
+What is the problem with that model?
+:::
+
+
+## Missing term
+
+::::: columns
+::: {.column width="40%"}
+Residuals x Predictors
+
+```{r, fig.height=4, fig.width=4}
+ggplot(data.frame(residuals = residuals(mod), 
+                  Environment1 = dados$Environment1), 
+       aes(x=Environment1, y=residuals)) + 
+  geom_point() +
+  geom_smooth(, se = FALSE, method = "lm", formula = y ~ x + I(x^2))
+```
+:::
+
+::: {.column width="60%"}
+New model
+
+```{r, echo=T}
+mod2 <- lm(observedResponse ~ Environment1 + 
+             I(Environment1^2), data = dados)
+```
+
+```{r, fig.height=6, fig.width=6}
+par(mfrow=c(2,2))
+plot(mod2)
+```
+:::
+:::::
+
+## Ugly residuals 2
+
+::::: columns
+::: {.column width="40%"}
+```{r, fig.height=4, fig.width=4}
+set.seed(33)
+dados = createData(sampleSize = 100, intercept = 1,
+                      overdispersion = function(x){
+                        return(rnorm(length(x), sd = 1 * abs(x)))}, 
+                      family = gaussian(), randomEffectVariance = 0)
+
+ggplot(dados, aes(x=Environment1, y=observedResponse)) + geom_point() +
+  geom_smooth(method="lm")
+```
+:::
+
+::: {.column width="60%"}
+```{r, fig.height=6, fig.width=6}
+mod <- lm(observedResponse ~ Environment1 , data = dados)
+par(mfrow=c(2,2))
+plot(mod)
+par(mfrow=c(1,1))
+```
+:::
+:::::
+
+::: aside
+And now? 
+:::
+
+## Checking heteroscedasticity
+
+::::: columns
+::: {.column width="50%"}
+Residuals X fitted
+
+```{r, echo=T,fig.height=5, fig.width=6}
+#performance
+check_heteroscedasticity(mod) |> plot()
+```
+:::
+
+::: {.column width="50%"}
+Residuals X predictor
+
+quantile lines 0.25, 0.5, 0.75
+
+```{r, fig.height=5, fig.width=6}
+ggplot(data.frame(residuals = residuals(mod), Environment1 = dados$Environment1), 
+       aes(x=Environment1, y=residuals)) +
+  geom_point() +
+  geom_hline(yintercept = quantile(residuals(mod), c(0.25,0.5,0.75)), linetype = "dashed") +
+  geom_quantile(col="red", linewidth = 1.5)
+```
+:::
+:::::
+
+::: aside
+Quantile lines will be very useful in `DHARMa` diagnostic plots. Make sure you understand it. 
+:::
+
+
+## Modeling heteroscedasticity
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+library(glmmTMB)
+modh <- glmmTMB(observedResponse ~ Environment1 , data = dados,
+                dispformula = ~Environment1)
+summary(modh)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T, fig.height=3.5, fig.width=4}
+plot(residuals(modh) ~ predict(modh))
+check_heteroscedasticity(modh) # plot not working
+```
+:::
+:::::
+
+::: aside
+Warning: `plot(model)` only works for `lm()` and `glm()`, but you can re-created
+the plots yourself.
+:::
+
+::: notes
+Usually we model the dispersion/variance to control it in order to have good
+parameter estimates. However, depending on your question, the goal may be to model the dispersion/variance itself. It may bring more information about your
+system/data than just modeling the mean.
+:::
+
+# Non-independence of residuals
+
+## Non-independence of residuals
+
+ 
+
+-   Spatial autocorrelation
+
+ 
+
+-   Temporal autocorrelation
+
+ 
+
+-   Phylogenetic autocorrelation
+
+ 
+
+-   Cluster/grouped observations
+
+::: notes
+For this workshop I'll only present an example for and spatial autocorrelation, but the same reasoning applies for temporal and phylogenetic autocorrelation. The grouped observations case will be dealt with LMMs.
+:::
+
+# Spatial autocorrelation
+
+## Spatial analysis
+
+::::: columns
+::: {.column width="50%"}
+A clear spatial pattern:
+
+```{r}
+# example from https://datascienceplus.com/spatial-regression-in-r-part-1-spamm-vs-glmmtmb/
+library(NLMR) # not that easy to install - see the github page
+
+# simulate a random temperature gradient
+temp <- nlm_distancegradient(ncol = 100, nrow = 100, origin = c(1,10,1,10), rescale = TRUE)
+
+# extract the temperature values at 100 random points
+dat <- data.frame(x = runif(100,0,100), y = runif(100,0,100))
+dat$temperature <- raster::extract(temp, dat)
+
+# simulate tree height
+dat$height <- 20 + 35 * dat$temperature + rnorm(100)
+
+# plot spatial pattern in tree height
+ggplot(dat, aes(x = x, y = y, size = height, col=temperature)) +
+  geom_point() +
+  scale_size_continuous(range = c(1,10)) +
+  ggtitle("Height of trees") +
+  theme_map() + 
+  theme(panel.background = element_rect(colour="black"))
+```
+:::
+
+::: {.column width="50%"}
+Fitting a non-spatial model
+
+```{r, echo=T}
+m.ns <- lm(height ~ temperature, data=dat)
+summary(m.ns)
+```
+:::
+:::::
+
+::: aside
+Example from
+https://datascienceplus.com/spatial-regression-in-r-part-1-spamm-vs-glmmtmb/
+:::
+
+## Spatial autocorrelation
+
+\
+
+Before we create a more complicated model, we check/test for RESIDUAL spatial
+autocorrelation, with `DHARMa`:
+
+::::: columns
+::: {.column width="50%"}
+```{r echo=T}
+library(DHARMa)
+resxy <- simulateResiduals(m.ns) 
+testSpatialAutocorrelation(resxy, x=dat$x, y=dat$y, plot=F) 
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=F}
+testsp <- testSpatialAutocorrelation(resxy, x=dat$x, y=dat$y) 
+```
+:::
+:::::
+
+::: aside
+Despite the very strong spatial pattern in `height`, residuals are not spatially
+autocorrelated. Why?
+:::
+
+
+# STOP! Let's talk about DHARMa...
+
+## DHARMa
+
+
+**D**iagnostics for **H**ier**A**rchical **R**egression **M**odels (+a)
+
+> From [Wikipedia](https://en.wikipedia.org/wiki/Dharma): In Hinduism,
+> **dharma** signifies behaviours that are considered to be in accord with rta,
+> the order that makes life and universe possible, and includes duties, rights,
+> laws, conduct, virtues and ‘right way of living’.
+
+
+
+::: {style="color: red"}
+So, a package that tests whether your model is in harmony with your data! :)
+:::
+
+-   Residual diagnostics for (generalized) multilevel/mixed-effects/hierarchical
+    models
+
+-   Uses a **simulation-based approach** to create interpretable **scaled (quantile) residuals**
+
+
+::: aside
+For more details, read the [package
+vignette](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#:~:text=p.s.:%20DHARMa%20stands%20for%20%E2%80%9CDiagnostics%20for%20HierArchical,conduct%2C%20virtues%20and%20%27right%20way%20of%20living%27.).
+More on `DHARMa` along the workshop!
+:::
+
+::: notes
+Open the `DHARMa` Vignette! Scaled quantile residuals are more powerful for more complicated models, but also useful in the examples we have here for residual autocorrelation.
+:::
+
+# Back to spatial autocorrelation
+
+## Spatial autocorrelation 2
+
+```{r}
+set.seed(1)
+dataXY <- createData(500, randomEffectVariance = 0, family=gaussian(),
+                     spatialAutocorrelation = 1, numGroups = 1)
+dataXY$ES <- dataXY$observedResponse
+```
+
+::::: columns
+::: {.column width="40%"}
+Ecosystem service data sampled in a landscape
+
+```{r, fig.height=3}
+ggplot(dataXY, aes(x=x, y=y, col=ES)) +
+  geom_point() + 
+  scale_color_gradient2() +
+  theme_map() +
+  theme(panel.background = element_rect(color="black"))
+```
+:::
+
+::: {.column width="60%"}
+```{r, echo=T}
+modxy <- lm(ES ~ Environment1, data=dataXY) 
+```
+
+```{r, fig.height=6, fig.width=5}
+par(mfrow=c(2,2))
+plot(modxy) 
+par(mfrow=c(1,1))
+```
+:::
+:::::
+
+::: aside
+Residuals look ok, but should you trust them?
+:::
+
+::: notes
+One thing that sometimes is not straightforward is that these common residuals
+check will not always tell about non-independence problems.
+:::
+
+## Residual spatial autocorrelation?
+
+```{r, echo=T}
+resxy <- simulateResiduals(modxy) 
+testSpatialAutocorrelation(resxy, x=dataXY$x, y=dataXY$y) 
+```
+
+## Model accounting for spatial autocorrelation
+
+\
+
+```{r}
+dataXY$pos <- numFactor(dataXY$x,dataXY$y) # glmmTMB way to create "spatial matrix"
+# fi you are running the tutorial for the first time, you have to uncomment# 
+# the code below and run the model. and comment the last line of code:
+# modxy.correct <- glmmTMB(ES ~ Environment1 + mat(pos + 0|group),
+#                          data=dataXY)
+# save(modxy.correct, file="modxy.correct.Rdata")
+# glmmTMB model, takes too long to run, I have a saved version
+ load("modxy.correct.Rdata")
+```
+
+```{r, echo=T, eval=F}
+dataXY$pos <- numFactor(dataXY$x,dataXY$y) # glmmTMB trick code
+
+modxy.correct <- glmmTMB(ES ~ Environment1 + mat(pos + 0|group), 
+                         data=dataXY)
+```
+
+```{r}
+#summary(modxy.correct)
+```
+
+\
+
+For more details using `glmmTMB` see the vignette ["Convariance strucutres with
+glmmTMB"](https://cran.r-project.org/web/packages/glmmTMB/vignettes/covstruct.html).
+
+::: aside
+There are many packages and functions to model spatial autocorrelation, here it
+is just an example from `glmmTMB`. 
+:::
+
+::: notes
+The glmmTMB syntax needs a grouping variable, here it is a column called "group" with ones because we don't have grouping variables yet (it is not a LMM).
+:::
+
+## Residual spatial autocorrelation?
+
+Not anymore!!
+
+```{r, echo=T}
+resxy <- simulateResiduals(modxy.correct, rotation = "estimated") 
+testSpatialAutocorrelation(resxy, x=dataXY$x, y=dataXY$y) 
+```
+
+::: notes
+This is an example with spatial autocorrelation, but the same idea applies for
+other kinds of correlation, such as temporal and phylogenetic. DHARMa has
+functions for each case. Attention to the use of the argument `rotation` in `simulateResiduals()`, see the help file for more information.
+:::
+
+# Grouped observations
+
+## Cluster/grouped observations
+
+\
+
+Always categorical variables!
+
+
+Example:
+
+-   Nested sampling design: sampling units within locations within sites within
+    regions...
+
+-   Longitudinal data: Repeated measures of the same individual/subject
+
+-   Some other grouping variables (that you are not using as fixed effect\*)
+
+::::: columns
+::: {.column width="50%"}
+
+:::
+
+::: {.column width="50%"}
+ 
+:::
+:::::
+
+
+::: notes
+Here we start with a topic that is most familiar to many ecologists working with
+both experimental and obervationa/field data: your observations are almost
+always grouped in some unit, or even nested like a russian doll. However, the importance of the cluster unit for your analysis depend on the goals and the analysis...
+:::
+
+## An example...\*
+
+H: Richness of bentic macroinvertebrates depends on the tide height (NAP).
+
+```{r, echo=T, eval=F}
+lm(log(Richness+1) ~ NAP)
+```
+
+::::: columns
+::: {.column width="50%"}
+```{r}
+beach <- read.table("data/RIKZ.txt", header=T, sep="\t")
+kable(beach[1:8,c(1,2,4,5)])
+```
+:::
+
+::: {.column width="50%"}
+```{r, fig.height=4,fig.width=6}
+ggplot(beach, aes(x=NAP, y=log(Richness+1))) + 
+  geom_point(aes(col=as.factor(Beach))) +
+  geom_smooth(method = "lm") +
+  ylab("Log Richness")
+```
+:::
+:::::
+
+::: aside
+\*from Zuur et al. 2009./ Why am I using log(Richnes + 1)?
+:::
+
+::: notes
+Please, download the data files [here](https://www.highstat.com/Books/Book2/ZuurDataMixedModelling.zip). The dataset we use is the RIZK.txt file:
+Species richness of macro-fauna on 9 beaches off the coast of the Netherlands. At each of the beaches, the researchers collected data at five different sites. For each site there is information on the height of the sampling station in relation to the mean tide height (NAP, continuous variable).
+:::
+
+## Richness \~ NAP for each beach
+
+\
+
+```{r, fig.height=4,fig.width=6}
+beach$log.richness <- log(beach$Richness + 1)
+ggplot(beach, aes(x=NAP, y=log.richness,col=as.factor(Beach))) + 
+  geom_point() +
+  geom_smooth(method = "lm", se=F) +
+  geom_smooth(data=beach, aes(x=NAP, y=log.richness), inherit.aes = F,
+              method = "lm", se=F, col="black", linewidth=1.5)
+```
+
+\
+
+::: notes
+Some beaches have much larger richness than other and maybe a different
+relationship between richness and NAP, but originally the research question is
+not related to differences among beaches - the 5 observations per beach is
+related to the nested sampling design.
+:::
+
+## What to do now?
+\
+
+How to build a model to test the hypothesis?
+
+\
+
+-   Ignore repeated measures per beach (pseudoreplication)
+
+-   One model per beach $\equiv$ include beach as predictor (with interaction)
+
+-   Run a **Linear Mixed-effects Model (LMM)** with beach as random effect
+
+-   Take average values per beach and run the lm (really??!)\*
+
+::: aside
+\*may sound crazy but people do that quite often, especially when the predictor
+is ONE value per beach (not the case here).
+:::
+
+## Ignoring repeated measures (beach)
+
+\
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+mod1 <- lm(log.richness ~ NAP, data=beach)
+summary(mod1)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T, fig.width=4, fig.height=4}
+library(ggeffects) # package for model predictions
+plot(ggpredict(mod1)) # and nice figures
+```
+:::
+:::::
+
+::: aside
+How do you think residual diagnostics would look like now?
+:::
+
+## Ignoring beach: Residuals
+
+```{r, fig.height=5.4, fig.width=6, fig.align='center'}
+par(mfrow=c(2,2))
+plot(mod1)
+par(mfrow=c(1,1))
+```
+
+::: aside
+Non-independence (pseudoreplication) given a grouping structure in your data is
+not easy to see through these residual plots. But... 
+:::
+
+## Checking residuals per beach
+
+... if you know you have repeated measures/grouping structure, you can model the residuals against the groups.
+
+```{r, echo=F, fig.height=4.5, fig.width=7, fig.align="center" }
+beach$residuals <- residuals(mod1)
+ggplot(beach, aes(x=as.factor(Beach), y=residuals)) + geom_boxplot() +
+  geom_dotplot(binaxis = "y", stackdir ="center") +
+  geom_hline(yintercept = 0, col=2, linetype="dotted")
+```
+
+::: aside
+Looks like there is a pattern. However, the decision to include beach in the
+model should also be conceptually based on your question/hypothesis and data.
+:::
+
+## Separate curves per beach
+
+Beach as fixed effect, interaction with NAP.
+
+::::: columns
+::: {.column width="60%"}
+```{r, echo=T}
+mod2 <- lm(log.richness ~ NAP*as.factor(Beach), data = beach)
+summary(mod2)
+```
+:::
+
+::: {.column width="40%"}
+```{r,echo=T, fig.height=4,fig.width=4}
+plot(ggpredict(mod2, terms=c("NAP","Beach")))
+```
+:::
+:::::
+
+::: aside
+How to interprete your model and relate it to your hypothesis, now?
+:::
+
+::: notes
+1)  Only 5 obs per beach - not doing separate models per beach.
+2)  Still can calculate "grand mean" for the intercept and slope, and its "standard error" but it can be complicated. See Oberpriller et al. 2022 for example.
+:::
+
+## Separate curves per beach: Residuals
+
+```{r, fig.height=5.5, fig.width=6, fig.align='center'}
+par(mfrow=c(2,2))
+plot(mod2)
+par(mfrow=c(1,1))
+```
+
+::: aside
+A bit better than the model without beach!
+:::
+
+## Checking residuals per beach
+
+
+```{r, echo=T, fig.height=5, fig.width=6,}
+res <- simulateResiduals(mod2) # DHARMa residuals
+plotResiduals(res, form=as.factor(beach$Beach))
+```
+
+
+::: aside
+`DHARMa` tests for patterns in residuals x categorical variables too! See also
+`testCategorical()`
+:::
+
+# 
+
+
+
+
+## LMM: random intercept model
+
+$$
+y_{ij} = \alpha + a_j + \beta x_{ij} + \epsilon_{ij}
+$$
+
+$$
+\epsilon_{ij} \sim Normal(0,\sigma^2) 
+$$
+
+$$
+a_j \sim Normal(0,\sigma^2_a)
+$$
+
+\
+
+$α_j$ is the random effect due to being in group $j$, that is,
+
+the deviation from the grand mean (population intercept) due to being in group
+$j$
+
+::: aside
+Isn't it just a model with one more categorical variable? **Yes and No**, see that
+$\alpha_j$ is constrained by a normal distribution.
+:::
+
+
+## LMM: random intercept
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+library(lme4)
+mod3 <- lmer(log.richness ~ NAP + (1|Beach), data=beach)
+summary(mod3)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=F, fig.height=5, fig.width=6}
+mod3.pop <- as.data.frame(ggpredict(mod3, terms="NAP"))
+plot(ggpredict(mod3, terms = c("NAP", "Beach"), type="random"), show_ci = F) +
+    geom_ribbon(data = mod3.pop, aes(x=x, y=predicted, ymin=conf.low, ymax=conf.high),
+              inherit.aes = F, alpha=0.2) +
+  geom_line(data = mod3.pop, aes(x=x, y=predicted), col="black", inherit.aes = F,
+            linewidth=2) 
+```
+:::
+:::::
+
+::: aside
+New package `lme4`. Atention to the "Random effects" section in summary!
+:::
+
+
+## LMM Residuals
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T, fig.height=4, fig.width=4}
+plot(mod3) # default in lmer/glmer
+```
+
+```{r, echo=T,eval=F}
+#or
+check_model(mod3, check="linearity")
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T, fig.height=3.5, fig.width=4}
+plot(mod3, sqrt(abs(resid(.))) ~ fitted(.),
+       type = c("p", "smooth"))
+```
+
+```{r, echo=T, eval=F}
+#or
+check_model(mod3, check="homogeneity")
+```
+:::
+:::::
+
+::: aside
+`plot.merMod` from `lme4` doesn't show all the other options... wait, what is
+this type = **Pearson**?
+:::
+
+
+## QQ plot residuals
+
+\
+
+```{r, echo=T, fig.height=4, fig.width=4, fig.align='center'}
+qqnorm(residuals(mod3))
+qqline(residuals(mod3))
+```
+
+```{r, eval=F, echo=T}
+#or
+check_model(mod3, check = "qq", detrend=F)
+```
+
+## Extra assumption LMM
+
+Normality RE
+
+::::: columns
+::: {.column width="60%"}
+```{r, echo=T,fig.height=4, fig.width=6}
+check_model(mod3, check="reqq")
+```
+:::
+
+::: {.column width="40%"}
+```{r, echo=T,fig.height=4, fig.width=4}
+x = ranef(mod3)
+qqnorm(x$Beach$`(Intercept)`); 
+qqline(x$Beach$`(Intercept)`)
+```
+:::
+:::::
+
+::: aside
+Remember $a_j \sim Normal(0, \epsilon^2_a)$
+:::
+
+
+## Extra assumption LMM
+
+Endogeneity: the RE is uncorrelated with any fixed effect (predictor)
+
+::::: columns
+::: {.column width="50%"}
+Inspection raw data
+
+```{r}
+ggplot(beach, aes(x=Beach, y=NAP)) + geom_point() +
+  scale_x_continuous(breaks = 1:9)
+```
+:::
+
+::: {.column width="50%"}
+Inspection random effects
+
+```{r, echo=T}
+x <- ranef(mod3)
+y <- aggregate(NAP ~ Beach, FUN = mean, data = beach)
+plot(x$Beach$`(Intercept)` ~ y$NAP)
+```
+:::
+:::::
+
+## LMM residuals per group
+
+```{r, fig.height=5.5, fig.width=6}
+plot(mod3, resid(., scaled=TRUE) ~ fitted(.) | Beach, abline = 0)
+```
+
+::: aside
+Not that useful for this example ($n_j$ = 5), but can be worthwhile in other
+cases.
+:::
+
+## DHARMa residuals
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T, fig.height=4, fig.width=4}
+res3 <- simulateResiduals(mod3)
+plotQQunif(res3, testUniformity = F, testOutliers = F, testDispersion = F)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T, fig.height=4, fig.width=4}
+plotResiduals(res3)
+```
+:::
+:::::
+
+::: aside
+The two plots are automatically done with just `plot(res3)`.
+:::
+
+
+
+## DHARMa residuals
+
+Residuals x predictor
+
+```{r}
+plotResiduals(res3, form=beach$NAP)
+```
+
+## LMM: random intercept AND slope model
+
+\
+
+$$
+y_{ij} = \alpha + a_j + \beta x_{ij} + b_j x_{ij} + \epsilon_{ij}
+$$
+
+$$
+\epsilon_{ij} \sim Normal(0,\sigma^2) 
+$$
+
+$$
+a_j \sim Normal(0,\sigma^2_a)
+$$
+
+$$
+b_j \sim Normal(0,\sigma^2_b)
+$$
+
+\
+
+$b_j$ is the random slope in group $j$, that is,
+
+the deviation from the grand mean (population slope) due to being in group $j$
+
+## LMM: random intercept AND slope
+
+\
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T}
+mod4 <- lmer(log.richness ~ NAP + (NAP|Beach), data=beach)
+summary(mod4)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=F, fig.height=5, fig.width=6}
+mod4.pop <- as.data.frame(ggpredict(mod4, terms="NAP"))
+plot(ggpredict(mod4, terms = c("NAP", "Beach"), type="random"), show_ci = F) +
+    geom_ribbon(data = mod4.pop, aes(x=x, y=predicted, ymin=conf.low, ymax=conf.high),
+              inherit.aes = F, alpha=0.2) +
+  geom_line(data = mod4.pop, aes(x=x, y=predicted), col="black", inherit.aes = F,
+            linewidth=2) 
+```
+:::
+:::::
+
+::: aside
+Atention to the new line in "Random effects"!
+:::
+
+## LMM Random intercept and slope
+
+\
+
+::::: columns
+::: {.column width="50%"}
+```{r, echo=T, fig.height=4, fig.width=4, fig.align='center'}
+plot(mod4)
+```
+:::
+
+::: {.column width="50%"}
+```{r, echo=T, fig.height=4, fig.width=4, fig.align='center'}
+qqnorm(residuals(mod4))
+qqline(residuals(mod4))
+```
+:::
+:::::
+
+
+## Normality REs (both)
+
+\
+
+```{r, echo=T, fig.height=4, fig.width=8}
+check_model(mod4, check="reqq")
+```
+
+```{r, echo=T, eval=F}
+#OR
+x = ranef(mod4)
+qqnorm(x$Beach$`(Intercept)`); qqline(x$Beach$`(Intercept)`)
+qqnorm(x$Beach$NAP); qqline(x$Beach$NAP)
+```
+
+## DHARMa residuals
+
+```{r, echo=T, fig.height=6, fig.width=10}
+res4 <- simulateResiduals(mod4)
+plot(res4, quantreg=T)
+```
+
+::: notes
+Better than the random intercept only model.
+:::
+
+## DHARMa residuals
+
+```{r}
+plotResiduals(res4, form=beach$NAP)
+```
+
+## Fixed or random??
+
+::::: columns
+::: {.column width="50%"}
+Fixed effects:
+
+-   "Are you measuring a few specific instances of interest in themselves?"
+    (McGill 2015)
+
+-   Interest in seeing differences among levels within the grouping variable.
+
+-   Usually small number of levels.
+
+-   Categories are independent, mutually exclusive, completely observed.
+
+-   Ex: sex (male x female), experimental unit (control x treatment), species?
+:::
+
+::: {.column width="50%"}
+Random effects:
+
+-   "Are you measuring a few randomly chosen instances interesting only as
+    representatives of a population?" (McGill 2015)
+
+-   Controling for pseudoreplication due to clustered sampling design.
+
+-   Interest in the variance between groups, and "population-level" inference.
+
+-   Usually large number of levels.
+
+-   Ex: individual, blocks, study areas, year, species?\
+:::
+:::::
+
+> "“when modeling the categorical variable as **fixed-effect** conclusions apply
+> to the **levels** used in the study, while when modeling as **random-effect**
+> conclusions apply to the **population** of levels from where the studied
+> levels were randomly sampled.” ([Oberpriller et al.,
+> 2022](https://onlinelibrary.wiley.com/doi/10.1002/ece3.9062))
+
+::: notes
+Don't forget, it applies only to categorical variables! What other examples can
+you bring to discussion?
+:::
+
+
+# Great flexibility comes with greater responsibility!
+
+## Good references
+
+\
+
+
+-   [Stout. 2020. Fixed, Mixed, and Random Effects: The Ecology
+    Edition,](https://natureaccordingtosam.wordpress.com/2020/10/19/fixed-mixed-and-random-effects-the-ecology-edition/)
+
+-   [McGill. 2015. Is it a fixed or random
+    effect?](https://dynamicecology.wordpress.com/2015/11/04/is-it-a-fixed-or-random-effect/)
+
+-   [Hajduk & Gallois. 2022. Introduction to linear mixed
+    models,](https://ourcodingclub.github.io/tutorials/mixed-models/)
+
+-   [Environmental Computing. Mixed
+    Models,](https://environmentalcomputing.net/statistics/mixed-models/)
+
+-   [Hartig & Pichler. Advanced Regression Models with
+    R,](https://theoreticalecology.github.io/AdvancedRegressionModels/)
+
+-   [Oberpriller, Leite, Pichler. 2022. Fixed or random? On the reliability of
+    mixed-effects models for a small number of levels in grouping variables.
+    Ecol & Evol.](https://onlinelibrary.wiley.com/doi/10.1002/ece3.9062)

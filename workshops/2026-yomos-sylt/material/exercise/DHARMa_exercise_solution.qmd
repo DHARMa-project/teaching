@@ -1,0 +1,316 @@
+---
+title: "DHARMa Exercise YoMos2026"
+format: html
+editor: visual
+---
+
+# DHARMa exercise
+
+Remember to use the presentation slides for help. You can also have a look at the DHARMa vignette (type vignette("DHARMa", package = "DHARMa")
+
+## Install the latest version of DHARMa (0.5.0) and load the necessary libraries
+
+```{r}
+# install.packages('DHARMa', repos = c('https://florianhartig.r-universe.dev', 'https://cloud.r-project.org')) 
+
+library(DHARMa) 
+library(glmmTMB) 
+library(lme4)
+```
+
+# Exercise 1: Seed Germination - Zero inflation
+
+This experiment investigates how seed germination depends on moisture (response is how many out of 10 seeds germinated - this is a n/k / binomial response).
+
+Load data from the folder provided
+
+```{r}
+Germination = read.csv("Germination.csv")
+```
+
+Start with this model:
+
+```{r}
+m1 = glm(cbind(germinated, trials - germinated) ~ moisture, data = Germination, family = binomial)
+```
+
+## 1. Look at the base R residual plots - can you tell what is wrong with the model?
+
+```{r}
+# your code here
+par(mfrow=c(2,2))
+plot(m1)
+par(mfrow=c(1,1))
+```
+
+There are some weird patterns in the residual plots, but it's not really clear what is wrong - there is something wrong, because that's how I simulated it ;)
+
+### 2. Check if there are any problems with this model using DHARMa
+
+```{r}
+# your code here
+
+simulationOutput = simulateResiduals(m1)
+plot(simulationOutput)
+```
+
+Looks like overdispersion, but also all of the other tests are significant. Remember that overdispersion can also be caused by other problems, such as zero-inflation, heteroscedasticity, missing predictor - so this is not necessarily "real" overdispersion!
+
+We don't have another predictor in the dataset, so we can ignore missing predictors for now.
+
+Let's check for zero inflation (which can happen in n/k models):
+
+```{r}
+testZeroInflation(simulationOutput)
+```
+
+Yup, the test is significant. But the dispersion test is also significant:
+
+```{r}
+testDispersion(simulationOutput)
+```
+
+### 3. Adjust the model to fix it
+
+Let's try if adding a zero-inflation term fixes the problem:
+
+Here with a constant zero-probability (\~1).
+
+```{r}
+# your code here
+m2 = glmmTMB(cbind(germinated, trials - germinated) ~ moisture, ziformula = ~1, data = Germination, family = binomial)
+
+simulationOutput = simulateResiduals(m2, plot = T)
+testZeroInflation(simulationOutput)
+```
+
+Looks fine! Dispersion problem is also gone :)
+
+We could also argue that the probability of being zero is not constant, but varies with moisture (e.g. because higher moisture comes with higher pathogen prevelance):
+
+```{r}
+m3 = glmmTMB(cbind(germinated, trials - germinated) ~ moisture, ziformula = ~moisture, data = Germination, family = binomial)
+
+simulationOutput = simulateResiduals(m3, plot = T)
+testZeroInflation(simulationOutput)
+```
+
+This is also okay! It depends on your hypothesis, whether you expect zeros to be equally likely all the time, or whether there might be another predictor which could affect the probability for a zero.
+
+If we had addressed the dispersion by moving to a family with variable dispersion (e.g. betabinomial for binomial models):
+
+```{r}
+m4 = glmmTMB(cbind(germinated, trials - germinated) ~ moisture, data = Germination, family = betabinomial())
+
+simulationOutput = simulateResiduals(m4, plot = T)
+testZeroInflation(simulationOutput)
+```
+
+There are still problems all over the place, so it doesn't seem to be "real" overdispersion.
+
+# Exercise 2: Insects - Heteroscedasticity
+
+This experiment investigates how insect biomass responds to different nutrient enrichment treatments across habitat types.
+
+Load data from the folder provided
+
+```{r}
+Insects = read.csv("Insects.csv")
+```
+
+Start with this model:
+
+```{r}
+m1 = lm(biomass ~ habitat * treatment + temp + elevation, data = Insects)
+```
+
+### Optional: Check if there are any problems with this model using the base R plots
+
+```{r}
+# your code here
+par(mfrow=c(2,2))
+plot(m1)
+par(mfrow=c(1,1))
+```
+
+The QQ plot looks weird, otherwise the plots look mostly fine.
+
+Generally, you can rely on the base R plots to check LMs. However, DHARMa provides some easy ways to do additional checks, like plotting the residuals against all predictors. So moving on to DHARMa:
+
+### 1. Check if there are any problems with this model using DHARMa
+
+```{r}
+# your code here
+
+simulationOutput = simulateResiduals(m1)
+plot(simulationOutput)
+```
+
+There are definitely some problems: KS test is significant (deviation from uniformity), outlier test is significant and the quantile regressions show patterns.
+
+Check the residuals against all (possible) predictors:
+
+```{r}
+plotResiduals(simulationOutput, form = ~.)
+```
+
+None of the predictors look particularly well, but the biggest problem seems to be with habitat! The groups have significantly different variance. This means we have heteroscedasticity: the residual variance varies with a predictor. Let's move to a model which accounts for this problem, e.g. using glmmTMB dispformula
+
+### 2. Adjust the model to fix it
+
+```{r}
+# your code here
+
+m2 = glmmTMB(biomass ~ habitat * treatment + temp + elevation, dispformula = ~ habitat, data = Insects)
+```
+
+Check the model again
+
+```{r}
+simulationOutput = simulateResiduals(m2)
+plot(simulationOutput)
+
+plotResiduals(simulationOutput, form = ~.)
+```
+
+Perfect! All of our problems are gone :)
+
+Modelling the dispersion against e.g. treatment would not have fixed this, although earlier it looked like there is also a problem:
+
+```{r}
+m3 = glmmTMB(biomass ~ habitat * treatment + temp + elevation, dispformula = ~ treatment, data = Insects)
+
+simulationOutput = simulateResiduals(m3)
+plot(simulationOutput)
+
+plotResiduals(simulationOutput, form = ~.)
+```
+
+Although the residuals look fine now, it is of course also important to think about the model itself. For example, the data here was collected by multiple observers. To control for differences between observers, we should probably add observer as a random effect (e.g. random intercept):
+
+```{r}
+m4 = glmmTMB(biomass ~ habitat * treatment + temp + elevation + (1|observer), dispformula = ~ habitat, data = Insects)
+```
+
+# Exercise 3: Bumblebees - Missing predictor
+
+This observation study investigates how the survival of bumblebee colonies depends on the environment.
+
+Load data from the folder provided
+
+```{r}
+Bumblebees = read.csv("Bumblebees.csv")
+```
+
+Start with this model:
+
+```{r}
+m1 = glm(survived ~ temperature, family = "binomial", data = Bumblebees)
+```
+
+### Optional: Check if there are any problems with this model using the base R plots
+
+```{r}
+# your code here
+par(mfrow=c(2,2))
+plot(m1)
+par(mfrow=c(1,1))
+```
+
+The plots create weird patterns, but this is (also) due to the non-normal residual distribution. From these plots it is difficult (if not impossible) to tell if anything is wrong with the model.
+
+### 1. Check if there are any problems with this model using DHARMa
+
+```{r}
+# your code here
+simulationOutput = simulateResiduals(m1)
+plot(simulationOutput)
+```
+
+doesn't look like there is anything wrong. but even if it look like nothing is wrong, we should always check the residuals against all other predictors
+
+```{r}
+plotResiduals(simulationOutput, form = ~nearby_grassland + elevation)
+```
+
+There is clearly a misfit against nearby_grassland. Elevation is not associated with the residuals. Let's add nearby_grassland into the model:
+
+### 2. Adjust the model to fix it
+
+```{r}
+# your code here
+m2 = glm(survived ~ temperature + nearby_grassland, family = "binomial", data = Bumblebees)
+
+simulationOutput = simulateResiduals(m2)
+plot(simulationOutput)
+```
+
+The residuals (still) look fine, but now we accounted for nearby grassland :)
+
+Of course, depending on your ecological hypothesis, you might also want to add elevation and site (as a random effect), possibly even an interaction between the predictors.
+
+# Bonus Exercise 4: Owls - Zero Inflation + Overdispersion
+
+This is a real dataset. If you are interested in the original paper: <https://doi.org/10.1016/j.anbehav.2007.01.027>
+
+The **ecological hypothesis** was: begging of chicks ("SiblingNegotiation", count data) depends on the "FoodTreatment" (deprived or satiated) and the sex of the parent
+
+Load data from the glmmTMB package
+
+```{r}
+Owls = glmmTMB::Owls
+```
+
+Starting point: the model used in the paper
+
+```{r}
+m1 = glm(SiblingNegotiation ~ FoodTreatment*SexParent + offset(log(BroodSize)), family = "poisson", data = Owls)
+```
+
+### 1. Check if there are any problems with this model using DHARMa
+
+```{r}
+# your code here
+simulationOutput = simulateResiduals(m1, plot = T)
+```
+
+Looks very overdispersed, but let's first see if there are any other problems as well:
+
+```{r}
+plotResiduals(simulationOutput, form = ~.)
+plotResiduals(simulationOutput, form = ~Nest) # not in the model, but we should still check!
+
+testZeroInflation(simulationOutput)
+```
+
+All predictors don't look too well, but it seems to be a good idea to add Nest as random intercept either way!
+
+Also, the zero inflation test is significant, so let's try to see if this fixes anything:
+
+### 2. Adjust the model to fix it
+
+```{r}
+# your code here
+
+m2 = glmmTMB(SiblingNegotiation ~ FoodTreatment*SexParent + offset(log(BroodSize)) + (1|Nest), family = "poisson", ziformula = ~1, data = Owls)
+
+simulationOutput = simulateResiduals(m2, plot = T)
+```
+
+Not really there yet... maybe the chance of being zero is not constant, but depends on the FoodTreatment and SexParent (the linear predictor)?
+
+```{r}
+m3 = glmmTMB(SiblingNegotiation ~ FoodTreatment*SexParent + offset(log(BroodSize)) + (1|Nest), family = "poisson", ziformula = ~FoodTreatment*SexParent, data = Owls)
+
+simulationOutput = simulateResiduals(m3, plot = T)
+```
+
+Getting there, but there still seems to be overdispersion. Let's move to a model with variable dispersion:
+
+```{r}
+m4 = glmmTMB(SiblingNegotiation ~ FoodTreatment*SexParent + offset(log(BroodSize)) + (1|Nest), family = nbinom1, ziformula = ~FoodTreatment*SexParent, data = Owls)
+
+simulationOutput = simulateResiduals(m4, plot = T)
+```
+
+Nice!

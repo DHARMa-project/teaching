@@ -5,8 +5,11 @@ listing:
   contents: "*/index.qmd"
   sort: "date desc"
   type: table
-  fields: [date, title, author]
+  fields: [date, title, description, author]
+  date-format: "YYYY"
   field-display-names:
+    date: "Year"
+    description: "Event"
     author: "Instructors"
   sort-ui: false
   filter-ui: false

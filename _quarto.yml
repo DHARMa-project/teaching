@@ -2,6 +2,7 @@ project:
   type: website
   render:
     - "*.qmd"
+    - "!**/material/"
 
 website:
   title: "DHARMa teaching"

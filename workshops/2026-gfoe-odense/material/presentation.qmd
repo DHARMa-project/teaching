@@ -1,0 +1,1037 @@
+---
+title: "DHARMa"
+subtitle: "Residual Diagnostics for Hierarchical Regression Models in R"
+author:
+  - name:  <br> GfÖ-NSO 2026, Odense <br> Cosmina Werneke, Melina de Souza Leite
+    id: Research Assistant
+    affiliation:
+      - name: University of Regensburg
+        url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig
+format:
+  revealjs:
+    incremental: false
+    theme: [default, custom.scss]   
+    chalkboard: true
+    slide-number: true
+    code-overflow: wrap
+
+
+# revealjs-plugins:
+#   - pointer
+editor:
+  markdown:
+    wrap: 80
+---
+
+```{r, echo=F, message=F, warning =F}
+knitr::opts_chunk$set(cache=T, fig.align='center', fig.height = 4, 
+                      fig.width = 4, message=F,warning = F)
+library(knitr)
+library(DHARMa)
+library(tidyverse)
+library(cowplot)
+library(patchwork)
+library(performance)
+library(ggeffects)
+library(glmmTMB)
+theme_set(theme_cowplot() + theme(panel.background = element_rect(color="black")))
+```
+
+# This is us
+
+::::::::: {.columns style="display: flex; align-items: flex-start;"}
+::::::: {.column style="width: 55%;"}
+:::: {style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;"}
+
+
+::: {}
+[Cosmina Werneke]{style="display: block;"} [Ecologist <br> Research assistant
+<br> DHARMa co-developer]{.small-sub style="display: block;"}
+:::
+::::
+
+:::: {style="display: flex; align-items: center; gap: 1rem;"}
+
+
+::: {}
+[Melina de Souza Leite]{style="display: block;"} [Ecologist and Data Scientist
+<br> Scientific programmer <br> DHARMa co-developer]{.small-sub
+style="display: block;"}
+:::
+::::
+:::::::
+
+::: {.column style="width: 45%; text-align: center;"}
+
+
+[Theoretical Ecology group <br> Florian Hartig]{style="display: block;"}
+
+
+:::
+:::::::::
+
+# The motivation for DHARMa
+
+## Linear Models
+
+```{r, echo=F}
+set.seed(123)
+testData = createData(randomEffectVariance = 0,numGroups = 1, family=gaussian(),
+                    quadraticFixedEffects = 3)
+
+```
+
+::::: columns
+::: {.column width="45%"}
+```{r, echo=T}
+fittedModel = lm(observedResponse ~ Environment1, 
+                 data = testData)
+```
+
+```{r,  fig.height=6, fig.width=6, out.width="100%"}
+plot(observedResponse~Environment1, testData, pch = 19, col = "black")
+abline(fittedModel, col="blue", lwd = 2)
+```
+:::
+
+::: {.column width="55%"}
+```{r, echo=T}
+summary(fittedModel)
+```
+:::
+:::::
+
+:::: fragment
+::: {.absolute bottom="50" right="50" width="100"}
+
+:::
+::::
+
+:::: fragment
+::: {.absolute bottom="50" right="50" width="100"}
+
+:::
+::::
+
+## Linear Models
+
+:::::::: columns
+:::: {.column width="45%"}
+```{r, echo=T, eval=F}
+fittedModel = lm(observedResponse ~ Environment1, 
+                 data = testData)
+```
+
+```{r,  fig.height=6, fig.width=6, out.width="100%"}
+pred = fitted(fittedModel)
+
+# --- Plot ---
+plot(observedResponse ~ Environment1, data = testData,
+     pch = 19, col = "black")
+
+# Regression line
+abline(fittedModel, col = "blue", lwd = 2)
+
+# Dashed vertical segments: observed → fitted
+segments(x0  = testData$Environment1,
+         y0  = testData$observedResponse,
+         x1  = testData$Environment1,
+         y1  = pred,
+         lty = "dashed",
+         col = "grey40")
+
+# Re-draw points on top so segments don't cover them
+points(testData$Environment1, testData$observedResponse,
+       pch = 19, col = "black")
+```
+
+::: aside
+residuals = observed - predicted values
+:::
+::::
+
+::: {.column width="5%"}
+:::
+
+:::: {.column width="50%"}
+... have assumptions about **residuals**
+
+- normally distributed
+- homogenous variance
+- independent
+
+::: fragment
+<br> If we violate these assumptions, <br> we are at **risk** of...
+
+- wrong inference
+- bias in parameter estimation
+- too small confidence intervals → type I error
+
+[So we always need to check (diagnose) the
+model!]{style="color: blue; font-size: 100px;"}
+:::
+::::
+::::::::
+
+## Checks for simple linear models
+
+:::::::: columns
+:::: {.column width="50%"}
+```{r, echo=T, eval = F}
+fittedModel = lm(observedResponse ~ Environment1, 
+                 data = testData)
+plot(fittedModel)
+```
+
+```{r, fig.height=6, fig.width=6, fig.align='center'}
+par(mfrow = c(2, 2))
+labs = c("model misfit?", "normality?", "hom. variance?", "influential outliers?")
+for (i in 1:4) {
+  plot(fittedModel, which = c(1, 2, 3, 5)[i])
+  u = par("usr")
+  text(mean(u[1:2]), u[3] + 0.8 * diff(u[3:4]), labs[i], col = "blue", cex = 1.5)}
+par(mfrow = c(1, 1))
+```
+
+::: fragment
+[Model misfit! We are missing a quadratic
+effect.]{style="color: blue;  display: block; text-align: center;"}
+:::
+::::
+
+::::: {.column width="50%"}
+:::: fragment
+```{r, echo=F}
+fittedModel = lm(observedResponse ~ Environment1 
+                 + I(Environment1^2), data = testData)
+```
+
+```{r, echo=T, eval = F}
+fittedModel = lm(observedResponse ~ Environment1 
+                 + I(Environment1^2), data = testData)
+plot(fittedModel)
+```
+
+```{r, fig.height=6, fig.width=6, fig.align='center'}
+par(mfrow=c(2,2))
+plot(fittedModel)
+par(mfrow=c(1,1))
+```
+
+::: {.absolute bottom="-50" right="0" width="100"}
+
+:::
+::::
+:::::
+::::::::
+
+# But what about more complex models?
+
+:::::: columns
+::: {.column width="60%"}
+models with **non-gaussian** responses
+
+```{r, fig.height=4, fig.width=6, fig.align='center'}
+par(mfrow=c(1,2))
+
+# poisson distribution
+hist(rpois(n = 100, lambda = 2), breaks = 8, main = "Poisson (Count data)")
+
+# binomial (bernoulli) distribution
+library(Rlab)
+hist(rbern(n = 100, prob = 0.7),
+     breaks = c(-0.5, 0.5, 1.5),  
+     xaxt = "n", main ="Binary (0/1 data)")                  
+axis(1, at = c(0, 1))        
+
+par(mfrow=c(1,1))
+```
+:::
+
+:::: {.column width="40%"}
+hierarchical models/**random effects**
+
+::: {style="position: center;"}
+
+:::
+::::
+::::::
+
+## Generalized linear mixed models (GLMMs)
+
+::::::: columns
+::: {.column width="40%"}
+- **"generalized"**: residual distributions are non-normal and change their
+  shape with the mean <br><br>
+- **"mixed"**: effective residual distribution arises from a mix of
+  distributions (random effects) <br><br>
+- We can use simple **transformations** (e.g. Pearson residuals) for GLMMs, but the **visual** interpretation is still difficult...
+:::
+
+:::: {.column width="60%"}
+::: fragment
+[Which model is
+correct?]{style="color: blue; display: block; text-align: center;"}
+
+```{r, fig.height=7, fig.width=10, fig.align='center',cache=FALSE}
+library(performance)
+
+# par(mfrow=c(2,3))
+par(mfrow=c(1,2))
+set.seed(5)
+overdispersedData = createData(sampleSize = 250, overdispersion = 0,
+                               quadraticFixedEffects = -2, family = poisson())
+fittedWrong = glmmTMB(observedResponse ~ Environment1 + (1|group) , family = "poisson", data = overdispersedData)
+figs1 = check_model(fittedWrong)
+
+plot(predict(fittedWrong), resid(fittedWrong, type = "pearson") , main = "Model 1", ylab = "Pearson residual", xlab = "Predicted")
+# plot(predict(fittedWrong), resid(fittedWrong, type = "response") , main = "Model 1" , ylab = "Residual", xlab = "Predicted")
+# plot(figs1$HOMOGENEITY, ylab="sqrt Pearson Residual", xlab="Predicted", main= "sqrt Pearson")
+
+testData = createData(sampleSize = 250, intercept = 0, overdispersion = 0, family = poisson(), randomEffectVariance = 0)
+fittedModel = glmmTMB(observedResponse ~ Environment1 + (1|group) , family = "poisson", data = testData)
+figs2 = check_model(fittedModel)
+
+plot(predict(fittedModel), resid(fittedModel, type = "pearson") , main = "Model 2", ylab = "Pearson residual", xlab = "Predicted")
+# plot(predict(fittedModel), resid(fittedModel, type = "response") , main = "Model 2" , ylab = "Residual", xlab = "Predicted")
+# plot(figs2$HOMOGENEITY, ylab="sqrt Pearson Residual", xlab="Predicted", main= "sqrt Pearson")
+```
+:::
+::::
+
+::: fragment
+[Simple transformations are not sufficient to check
+GLMMs!]{style="color: blue; font-size: 100px; display: block; text-align: center;"}
+:::
+:::::::
+
+# This is where DHARMa comes in...
+
+## The DHARMa approach
+
+<br> <br> **SIMULATED RANDOMIZED QUANTILE** residuals
+
+::: {.absolute bottom="300" right="50" width="170"}
+
+:::
+
+<br>
+
+::: fragment
+- use a more **complex** residual transformation
+- residuals of **all models** can be interpreted in the **same way**
+- residuals are standardized between **0 and 1**
+- we expect a **uniform** distribution of residuals if the model is correct
+:::
+
+::::: aside
+:::: fragment
+*Btw: In Hinduism, dharma signifies behaviors that are considered to be in
+accord with the order that makes life and universe possible, and includes
+duties, rights, laws, conduct, virtues and ‘right way of living’.* <br> <br>
+*So: a package that tests whether your model is in harmony with your data!*
+
+::: {.absolute bottom="0" right="2" width="80"}
+
+:::
+::::
+:::::
+
+## Remember the residual check from before? This is her now...
+
+<br>
+
+:::::: columns
+::: {.column width="50%"}
+[Model 1]{style="font-size: 100px; display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+res = simulateResiduals(fittedWrong)
+plot(res)
+```
+:::
+
+::: {.column width="50%"}
+[Model 2]{style="font-size: 100px; display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+res = simulateResiduals(fittedModel)
+plot(res)
+```
+:::
+
+::: fragment
+[Model 1 is missing a quadratic
+effect!]{style="color: blue; font-size: 100px; display: block; text-align: center;"}
+:::
+::::::
+
+## The DHARMa plots
+
+```{=html}
+<style>
+.small-sub p, .small-sub li { font-size: 18px !important; }
+</style>
+```
+
+:::::::::::: columns
+:::::: {.column width="50%"}
+[**A perfect model**]{style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+res = simulateResiduals(fittedModel)
+plot(res)
+```
+
+::::: {.columns .small-sub style="display: flex;"}
+::: {.column width="50%"}
+[**QQ-Plot**]{.small-sub style="display: block; text-align: center;"}
+
+- straight 1-1 line
+- KS test: uniform distribution
+- Dispersion test: correct dispersion
+- Outlier test: no outliers
+:::
+
+::: {.column width="50%"}
+[**Residuals vs. predicted**]{.small-sub
+style="display: block; text-align: center;"}
+
+- homogeneity in x- and y-direction
+- no quantile deviations
+:::
+:::::
+::::::
+
+::::::: {.column width="50%"}
+:::::: fragment
+[**A problematic model**]{style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+testData = createData(sampleSize = 500, intercept = 2, fixedEffects = c(1),
+                      overdispersion = 0, family = poisson(), 
+                      quadraticFixedEffects = c(-3), 
+                      randomEffectVariance = 0,
+                      pZeroInflation = 0.6)
+
+fittedModel = glm(observedResponse ~ Environment1 + I(Environment1^2), 
+            family = "poisson", data = testData)
+
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+
+::::: {.columns .small-sub style="display: flex;"}
+::: {.column width="50%"}
+[**QQ-Plot**]{.small-sub style="display: block; text-align: center;"}
+
+- S-shaped line
+- KS test: non-uniformity
+- Dispersion test: wrong dispersion
+- Outlier test: sig. outliers
+:::
+
+::: {.column width="50%"}
+[**Residuals vs. predicted**]{.small-sub
+style="display: block; text-align: center;"}
+
+- heterogeneity in x- and y-direction
+- sig. quantile deviations
+:::
+:::::
+::::::
+:::::::
+::::::::::::
+
+::: fragment
+[In simple words: nothing should be red. **But careful!** Significance depends
+on magnitude of the effect and number of data points, and we don't correct for
+multiple testing]{style="color: blue; display: block; text-align:center;"}
+:::
+
+# Common problems and how to identify them in DHARMa
+
+## Model misfit / Missing predictor 1
+
+:::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r, echo=F, eval =T}
+set.seed(5)
+testData = createData(sampleSize = 250, quadraticFixedEffects = -2, family = poisson(), randomEffectVariance = 0)
+```
+
+
+```{r, echo=T, eval =T}
+fittedModel = glmmTMB(observedResponse ~ Environment1, 
+                    family = "poisson", 
+                    data = testData)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+res = simulateResiduals(fittedModel)
+plot(res)
+```
+
+[In this simple model, the misfit shows up as a **hump-shape**, but it can also
+have more complex patterns.]{style="display: block; text-align: center;"}
+:::
+
+:::: {.column width="50%"}
+::: fragment
+[**The solution**]{style="display: block; text-align: center;"}
+
+```{r, echo=T, eval =T}
+fittedModel = glmmTMB(observedResponse ~ Environment1 +
+                      I(Environment1^2), 
+                    family = "poisson", data = testData)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+res = simulateResiduals(fittedModel)
+plot(res)
+```
+
+[Adding a **quadratic effect** removes the
+pattern!]{style="color: blue; display: block; text-align: center;"}
+:::
+::::
+::::::
+
+## Model misfit / Missing predictor 2
+
+:::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r, echo=T, eval =F}
+fittedModel = glmmTMB(observedResponse ~ Environment1 + 
+                      Environment2,
+                     family = "poisson", data = testData)
+simulateResiduals(fittedModel)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+set.seed(70)
+testData = createData(sampleSize = 200, intercept = 1, fixedEffects = c(1,2),
+                      overdispersion = 0, family = poisson(), 
+                      quadraticFixedEffects = c(-2,0), randomEffectVariance = 0)
+fittedModel = glmmTMB(observedResponse ~ Environment1 + Environment2,
+                     family = "poisson", data = testData)
+simulationOutput = simulateResiduals(fittedModel = fittedModel)
+# plotConventionalResiduals(fittedModel)
+plot(simulationOutput) 
+```
+
+[In this more complex model, the problem is not so easy to
+pinpoint.]{style="display: block; text-align: center;"}
+:::
+
+:::: {.column width="50%"}
+::: fragment
+[**The solution**]{style="display: block; text-align: center;"}
+
+[**Plotting residuals against all predictors** shows that we are missing a
+quadratic effect against Environment1]{.small-sub
+style="color: blue; display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=4, out.width="80%", echo = T}
+plotResiduals(simulationOutput, form = ~.)
+```
+
+```{r, echo=T, eval =T}
+fittedModel = glmmTMB(observedResponse ~ Environment1 +
+                      I(Environment1^2) + Environment2, family = "poisson", data = testData)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="60%"}
+res = simulateResiduals(fittedModel)
+plotResiduals(res, form = ~Environment1)
+```
+:::
+::::
+::::::
+
+## Over / underdispersion
+
+:::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+set.seed(123)
+testData = createData(overdispersion = 1, family = poisson(),
+                   randomEffectVariance = 0, sampleSize = 500)
+fittedModel = glm(observedResponse ~ Environment1, family="poisson", data=testData)
+
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+
+[Residuals have higher / lower variance than expected by the model. Especially
+for Poisson and n/k models. <br> 
+Often **S-shaped** pattern. <br> <br> 
+**Careful!** Many problems (missing predictor, heteroscedasticity, zero inflation) can appear as overdisperion → always check the other possibilities first! <br> <br> 
+Also check `testDispersion()` for the magnitude of the dispersion problem.]{.small-sub
+style="display: block; text-align: center;"}
+:::
+
+:::: {.column width="50%"}
+::: fragment
+[**The solution**]{style="display: block; text-align: center;"}
+
+[Model family with **variable dispersion**, e.g. negative
+binomial]{style="color: blue; display: block; text-align: center;"}
+
+```{r, echo=T, eval=T}
+fittedModel = glmmTMB(observedResponse ~ 
+                        Environment1, 
+                      family=nbinom2(), data=testData)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+:::
+::::
+::::::
+
+## Heteroscedasticity
+
+:::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+set.seed(123)
+testData = createData(sampleSize = 500, intercept = 0.5,  
+                      overdispersion = function(x){
+                        return(rnorm(length(x), sd = 1 * abs(x)))}, 
+                      family = poisson(), randomEffectVariance = 0)
+fittedModel = glm(observedResponse ~ Environment1 , family = "poisson", data = testData)
+
+res = simulateResiduals(fittedModel = fittedModel)
+plot(res)
+# plotResiduals(res, form = testData$Environment1) # same as standard residual plot because we only have the 1 predictor in the model
+```
+
+```{r, fig.width=10, fig.height=6, out.width="60%", position = "center"}
+testData = data.frame(treatment = factor(rep(c("A", "B"), each = 25)))
+testData$observation = c(7, 4)[as.numeric(testData$treatment)] +
+  rnorm( length(testData$treatment), sd = as.numeric(testData$treatment)^2 )
+
+# boxplot(observation ~ treatment, data = testData)
+fittedModel = lm(observation ~ treatment, data = testData)
+simulationOutput = simulateResiduals(fittedModel)
+plotResiduals(simulationOutput, form = ~treatment)
+
+#fittedModel = glmmTMB(observation ~ treatment, data = testData, dispformula=~treatment)
+#simulateResiduals(fittedModel)
+```
+
+[This is also a dispersion problem. The residuals vary with a predictor, which
+can create a **cone shape**. Can also happen for categorical
+predictors.]{.small-sub style="display: block; text-align: center;"}
+:::
+
+:::: {.column width="50%"}
+::: fragment
+[**The solution**]{style="display: block; text-align: center;"}
+
+[Model family with **variable dispersion** AND a
+**dispformula**]{style="color: blue; display: block; text-align: center;"}
+
+```{r}
+set.seed(123)
+testData = createData(sampleSize = 500, intercept = 0.5,  
+                      overdispersion = function(x){
+                        return(rnorm(length(x), sd = 1 * abs(x)))}, 
+                      family = poisson(), randomEffectVariance = 0)
+```
+
+```{r, echo=T, eval=T}
+fittedModel = glmmTMB(observedResponse ~ 
+                        Environment1, 
+                      family = nbinom2(), 
+                      data = testData, 
+                      dispformula = ~Environment1)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+:::
+::::
+::::::
+
+# More detailed tests
+
+## Zero-Inflation
+
+:::::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+set.seed(123)
+testData = createData(sampleSize = 500, intercept = 2, fixedEffects = c(1),
+                      overdispersion = 0, family = poisson(), 
+                      randomEffectVariance = 0,
+                      pZeroInflation = 0.6)
+
+fittedModel = glm(observedResponse ~ Environment1, 
+            family = "poisson", data = testData)
+
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+
+[The data has **more zeros than expected** from the model <br> (≠ many zeros) in Poisson or n/k models.
+There can also be too few zeros or too many / few of another value. The pattern
+can **look like overdispersion**.]{.small-sub
+style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="70%", position = "center"}
+plot(testData$Environment1, testData$observedResponse, xlab = "Environment1", 
+     ylab = "observedResponse")
+```
+:::
+
+::: {.column width="50%"}
+::: {.fragment}
+[**The tests**]{style="display: block; text-align: center;"}
+
+```{r, echo =T, eval = F}
+testDispersion(simulationOutput)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="70%", echo =F}
+invisible(testDispersion(simulationOutput))
+```
+
+```{r, echo =T, eval = F}
+testZeroInflation(simulationOutput)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="70%", echo =F}
+invisible(testZeroInflation(simulationOutput))
+```
+
+[It is difficult to tell which is causing the problem <br> → try both and
+compare which model is better to fix this]{.small-sub
+style="color: blue; display: block; text-align: center;"}
+:::
+:::
+::::::::
+
+
+## Zero-Inflation
+
+:::::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=5, out.width="100%"}
+set.seed(123)
+testData = createData(sampleSize = 500, intercept = 2, fixedEffects = c(1),
+                      overdispersion = 0, family = poisson(), 
+                      randomEffectVariance = 0,
+                      pZeroInflation = 0.6)
+
+fittedModel = glm(observedResponse ~ Environment1, 
+            family = "poisson", data = testData)
+
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+
+[The data has **more zeros than expected** from the model <br> (≠ many zeros) in Poisson or n/k models.
+There can also be too few zeros or too many / few of another value. The pattern
+can **look like overdispersion**.]{.small-sub
+style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="70%", position = "center"}
+plot(testData$Environment1, testData$observedResponse, xlab = "Environment1", 
+     ylab = "observedResponse")
+```
+:::
+
+::: {.column width="50%"}
+[**The solution**]{style="display: block; text-align: center;"}
+
+[Add a **ziformula**]{style="color: blue; display: block; text-align: center;"}
+
+```{r, echo=T}
+fittedModel = glmmTMB(observedResponse ~ Environment1,
+                      family = "poisson", data = testData, 
+                      ziformula = ~1)
+```
+
+```{r, fig.width=10, fig.height=6, out.width="100%"}
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+:::
+::::::::
+
+## Residual correlation structures
+
+:::::::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r}
+set.seed(123)
+testData = createData(sampleSize = 100, family = poisson(), 
+                      spatialAutocorrelation = 3, numGroups = 1,
+                      randomEffectVariance = 0)
+```
+
+```{r, echo=T}
+fittedModel = glm(observedResponse ~ Environment1, data = testData, 
+                   family = poisson())
+```
+
+```{r, echo=F,fig.width=10, fig.height=6, out.width="100%"}
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+
+[If you have **space, time or phylogeny** in your data, residuals may be
+autocorrelated. The problem is not obvious / not visible in the standard DHARMa plots.]{.small-sub style="display: block; text-align: center;"}
+:::
+
+::: {.column width="50%"}
+::: {.fragment}
+[**The tests**]{style="display: block; text-align: center;"}
+
+```{r, fig.width=10, fig.height=6, out.width="100%", echo =T}
+testSpatialAutocorrelation(simulationOutput, x = ~x, y = ~y)
+```
+:::
+:::
+::::::::::
+
+## Residual correlation structures
+
+:::::::::: columns
+::: {.column width="50%"}
+[**The pattern**]{style="display: block; text-align: center;"}
+
+```{r}
+set.seed(123)
+testData = createData(sampleSize = 100, family = poisson(), 
+                      spatialAutocorrelation = 3, numGroups = 1,
+                      randomEffectVariance = 0)
+```
+
+```{r, echo=T}
+fittedModel = glm(observedResponse ~ Environment1, data = testData, 
+                   family = poisson())
+```
+
+```{r, echo=F,fig.width=10, fig.height=6, out.width="100%"}
+simulationOutput = simulateResiduals(fittedModel)
+plot(simulationOutput)
+```
+
+[If you have **space, time or phylogeny** in your data, residuals may be
+autocorrelated. The problem is not obvious / not visible in the standard DHARMa plots.]{.small-sub style="display: block; text-align: center;"}
+:::
+
+::: {.column width="50%"}
+
+[**The solution**]{style="display: block; text-align: center;"}
+
+[Add a **covariance term** for time, space or
+phylogeny.]{style="color: blue; display: block; text-align: center;"}
+
+```{r, echo=T, fig.width=10, fig.height=6, out.width="100%", eval = F}
+testData$pos = numFactor(testData$x, testData$y)
+fittedModel = glmmTMB(observedResponse ~ Environment1 + 
+                        exp(pos + 0|group), data = testData, family = poisson())
+simulateResiduals(fittedModel, rotation = "estimated")
+```
+
+:::: {.columns style="display: flex;"}
+::: {.column width="50%"}
+```{r, echo=F, fig.width=10, fig.height=6, out.width="100%"}
+testData$pos = numFactor(testData$x, testData$y)
+fittedModel = glmmTMB(observedResponse ~ Environment1 + 
+                        exp(pos + 0|group), data = testData, family = poisson())
+simulationOutput = simulateResiduals(fittedModel, rotation = "estimated", n = 1000)
+plot(simulationOutput)
+```
+:::
+
+::: {.column width="50%"}
+```{r, fig.width=10, fig.height=6, out.width="100%", echo=F}
+invisible(testSpatialAutocorrelation(simulationOutput, x = ~x, y = ~y))
+```
+:::
+::::
+
+[To check if your model has accounted sufficiently for the autocorrelation, you
+can either **rotate** the residuals or calculate residuals **conditional** on
+the fitted random effects.]{.small-sub style="display: block; text-align: center;"}
+
+:::
+::::::::::
+
+# Tutorial time!
+
+<br>
+
+:::::: columns
+::: {.column width="60%"}
+Let us show you how to work with DHARMa :) <br> <br>
+
+Open the R Project `DHARMa_exercise` and work in `03_YourSolution`. <br> 
+Use `01_PresentationSlides` and `02_DHARMa_exercise` for help. <br>
+:::
+
+:::: {.column width="40%"}
+::: {style="display: flex; flex-direction: column; align-items: center; gap: 1rem;"}
+
+
+:::
+::::
+::::::
+
+# Summary
+
+- always **diagnose your models**
+- simulated randomized quantile residuals provide a unified framework to check
+  if the observed data could have been created from a fitted model
+- DHARMa supports the most common regression packages: lme4, glmmTMB, mgcv,
+  gamm4, spaMM, GLMMadaptive, phylolm, phyr, **brms**
+
+# Thank you!
+
+<br> Install DHARMa via CRAN `install.packages("DHARMa")` <br><br> Cite DHARMa
+using `citation("DHARMa")` <br><br> Get help about DHARMa on GitHub:
+<https://github.com/florianhartig/dharma>
+
+::: {.absolute bottom="250" right="400" width="100"}
+
+:::
+
+::: {.absolute bottom="300" right="50" width="200"}
+
+:::
+
+::: {.absolute bottom="200" right="0" width="300"}
+
+:::
+
+# Extra stuff
+
+## Formal tests in DHARMa 1
+
+<br>
+
+automatically performed:
+
+- testUniformity(): tests if the overall distribution conforms to expectations
+  (KS test)
+
+- testOutliers(): tests if there are more simulation outliers than expected
+
+- testDispersion(): tests if the simulated dispersion is equal to the observed
+  dispersion
+
+- testQuantiles(): fits a quantile regression or residuals against a predictor
+  (default predicted value), and tests of this conforms to the expected quantile
+
+
+## Formal tests in DHARMa 2
+
+<br>
+
+
+additional tests:
+
+- testCategorical(simulationOutput, catPred = testData\$group): tests residuals
+  against a categorical predictor
+
+- testZeroinflation(): tests if there are more zeros in the data than expected
+  from the simulations
+
+- testGeneric(): test if a generic summary statistics (user-defined) deviates
+  from model expectations
+
+- testTemporalAutocorrelation(): tests for temporal autocorrelation in the
+  residuals
+
+- testSpatialAutocorrelation(): tests for spatial autocorrelation in the
+  residuals; can also be used with a generic distance function
+
+- testPhylogeneticAutocorrelation(): tests for phylogenetic signal in the
+  residuals
+
+```{r}
+# right plot:
+# - rank transformed: makes the residuals homogenous in x-direction
+# - y axis: residuals standardized
+# - in both directions the points should be randomly / uniformly distributed 
+# - to help the eye: quantile regressions (should be at 0.25, 0.5, 0.75)
+# - test is performed whether splines deviate from straight line and expected value 
+```
+
+
+## Conditional vs. unconditional simulations
+
+<br>
+
+
+Our LMM/GLMM has two levels of stochasticity
+
+- lower or between group level: the random intercepts (normal)
+
+- higher or observation or within group level: the individual observation, e.g.
+  poisson
+
+
+When you simulate from your model (as if it was the data-generating process) to
+generate `DHARMa` residuals, you can do it in two ways:
+
+- **UNCONDITIONAL** simulation: Re-simulate all stochastic levels. Test the
+  model structure as a whole. But has lower power in detecting problems,
+  especially for `testDispersion()`.
+
+- **CONDITIONAL** simulation: Re-simulate only the higher level. Test the higher
+  level model structure. But may have influence of biased fitted REs.
+
+
+:::: aside
+For DHARMa version 0.5.0, the default was changed from **unconditional** to
+**conditional** residuals.
+::::
+
+## Simulated residuals explained
+
+<br>
+
+:::::: columns
+:::: {.column width="50%"}
+- simulated: create expected data distribution of data from the fitted model
+- randomized: residuals are uniformly randomized across the quantile interval
+- quantile: residuals are expressed in quantiles of data distribution, expect
+  residuals to be uniform regardless of the model <br>
+- therefore: residual = at which quantile does it lie from the expected
+  distribution
+- with this residual definition, we can analyse any model with any distribution,
+  and quantile residuals should always be uniform when model is correct
+::::
+
+::: {.column width="50%"}
+::: {.absolute bottom=100 right=0 width="500"}
+
+
+:::
+:::
+:::::
+
