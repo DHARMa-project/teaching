@@ -66,4 +66,4 @@ fit <- glmmTMB(observedResponse ~ Environment1 + (1 | group),
 plot(simulateResiduals(fit))   # should show one figure with two panels
 ```
 
-The message that residuals changed in version 0.6.0 is normal. If you get an error, please [open an issue](https://github.com/DHARMa-project/teaching/issues) with the error message and the output of `sessionInfo()`.
+The message that residuals changed in version 0.6.0 is normal. You can also ignore a warning about different versions of TMB if the plot appears. If you get an error, please [open an issue](https://github.com/DHARMa-project/teaching/issues) with the error message and the output of `sessionInfo()`.
