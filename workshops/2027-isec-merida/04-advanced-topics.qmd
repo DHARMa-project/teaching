@@ -107,7 +107,8 @@ for (site in c("A", "B")) {
 }
 ```
 
-- At both sites, the autocorrelation at lag 2 is above the bounds, although the tests are not significant (with other seeds, sometimes only at one site; single values slightly outside at long lags are expected by chance). The test looks only at lag 1, which the fitted AR1 parameter has already absorbed, and it is conservative
+- At both sites, the autocorrelation at lag 2 is above the bounds, although the tests are not significant: the test looks only at lag 1, most of which the fitted AR1 parameter has absorbed
+- With other seeds, the test is sometimes significant (negative autocorrelation), or lag 2 is above the bounds at only one site. Single values outside at other lags are expected by chance
 - Reason: each value depends on the *two* previous ones, `ar = c(0.3, 0.5)`. An AR1 process cannot describe this
 - Next step with real data: first look for a missing predictor or a cycle, then for a structure with more lags, e.g. `ARp()` in spaMM (check it with `rotation = "estimated"`)
 
@@ -158,7 +159,7 @@ posterior <- samplePosterior(counts$count, counts$effort, counts$site)
 1. Simulate new counts from the posterior, conditional on the posterior draws of `lambda`: one simulated data set per posterior draw. Which shape must the matrix have for `createDHARMa()`?
 2. Create the DHARMa object. As prediction, use the median of `shape / rate` multiplied by the effort. Which problem do you see in `plot()`?
 3. Simulate again with a *new* `lambda` for each site from the gamma distribution (unconditional). What changes?
-4. Is a predictor missing? Plot one residual per site against the variables in `counts`, with the unconditional simulations.
+4. Is a predictor missing? Plot one residual per site against the other variables in `counts` (not the response), with the unconditional simulations.
 5. How would you change the model? What would you have missed with only one of the two types of simulations?
 
 ::: {.callout-note collapse="true"}

@@ -70,7 +70,7 @@ fit1 <- lm(biomass ~ habitat * treatment + temp + elevation, data = Insects)
 1. Compare `plot(fit1)` with `plot(simulateResiduals(fit1))`. Which problem do you suspect?
 2. Plot the residuals against all variables of the data set, also those not in the model. Which variable causes the problem?
 3. Correct the model with `glmmTMB()` and its argument `dispformula`, and check it again. Is anything left?
-4. Compare the standard errors of the treatment effects in the first and the last model, for forest (the reference level) and for grassland (change the reference level with `relevel()`). What changes in the answer to the question?
+4. Compare the standard errors of the treatment effects in the first and the last model, for forest (the reference level) and for grassland (change the reference level with `relevel()`), and test the interaction in both. What changes in the answer to the question?
 
 ::: {.callout-tip collapse="true"}
 ## Solution
@@ -137,7 +137,7 @@ compare("grassland")
 anova(update(fit3, . ~ . - habitat:treatment), fit3)
 ```
 
-- The LM averages the variance over all habitats. Forest: the standard errors were almost three times too large. Grassland: they were too small by a third, and the evidence for one treatment effect is much weaker in the last model
+- The LM averages the variance over all habitats. Forest: the standard errors were almost three times too large. Grassland: they were too small by a third, and the evidence for an effect of the low treatment is much weaker in the last model
 - The treatment effect depends on the habitat, in both models (`anova(fit1)` for the LM). In this example, no conclusion changes at the 5 % level, but weak effects in forest could have been missed
 :::
 
@@ -167,7 +167,7 @@ summary(fit1)$coefficients
 1. Check `fit1` with `plot(simulateResiduals(fit1))`. Would you publish the effect of nitrogen?
 2. Test for spatial autocorrelation. What does the result mean for the p-value of nitrogen?
 3. Find the missing predictor with the residuals, add it, and check again. What happens to the effect of nitrogen?
-4. Suppose nobody had measured the moisture. Fit a spatial correlation structure instead and compare the effect of nitrogen in the three models:
+4. Suppose nobody had measured the missing predictor. Fit a spatial correlation structure instead and compare the effect of nitrogen in the three models:
 
 ```{r exercise2spatial}
 #| eval: false
@@ -226,11 +226,11 @@ How often does the first model find an effect that does not exist?
 
 ```{r plantsFalsePositives}
 set.seed(1)
-pValues <- replicate(200, summary(lm(growth ~ nitrogen, data = simulatePlants()))$coefficients["nitrogen", 4])
+pValues <- replicate(1000, summary(lm(growth ~ nitrogen, data = simulatePlants()))$coefficients["nitrogen", 4])
 mean(pValues < 0.05)
 ```
 
-- In more than half of the data sets, instead of 5 %
+- In about half of the data sets, instead of 5 %
 :::
 
 ## References

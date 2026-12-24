@@ -170,15 +170,15 @@ correlogram(simulateResiduals(fitS, simulateREs = "unconditional", rotation = "f
 ```{r conservative, fig.width = 8, fig.height = 3.0}
 par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), cex = 0.9)
 hist(pValues["Rotated", ], breaks = 0:20 / 20, col = "grey80", border = "white", xlab = "p-value",
-     ylab = "Data sets", main = "Durbin-Watson test")
+     ylab = "Data sets", ylim = c(0, 0.3 * nSim), main = "Durbin-Watson test")
 abline(h = nSim / 20, col = "red", lty = 2)
 hist(pValues["Uniformity", ], breaks = 0:20 / 20, col = "grey80", border = "white", xlab = "p-value",
-     ylab = "Data sets", main = "Uniformity test")
+     ylab = "Data sets", ylim = c(0, 0.3 * nSim), main = "Uniformity test")
 abline(h = nSim / 20, col = "red", lty = 2)
 ```
 
 - Correct AR1 models, rotated residuals: hardly any small p-values (red: expected)
-- Reason: the covariance was fitted to the same data
+- Reason: the model was fitted to the same data (left: the covariance; right: the mean, see session 1)
 - Fitted AR1: the autocorrelation at lag 1 is absorbed, but the Durbin-Watson test looks only there. Look at the whole autocorrelation plot
 
 ## Bayesian: simulate from the posterior {.smaller}
@@ -274,7 +274,7 @@ for (i in 1:n) {
 | Misfit | quantile lines move together | predictor, nonlinearity, interaction |
 | Grouping | groups shifted | random effect |
 | Overdispersion | too many near 0 and 1 | negative or beta-binomial |
-| Underdispersion | too many around 0.5 | simpler model, other distribution |
+| Underdispersion | too many around 0.5 | simpler model, zero-inflation |
 | Zero-inflation | more zeros than simulated | zero-inflated or hurdle model |
 | Heteroscedasticity | spread changes | `dispformula`, transformation |
 | Autocorrelation | neighbors similar | correlation structure; check with rotation |
