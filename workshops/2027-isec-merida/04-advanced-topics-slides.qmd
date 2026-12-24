@@ -1,46 +1,275 @@
 ---
-title: "Advanced topics"
+title: "Correlation structures and Bayesian models"
 subtitle: "DHARMa workshop, ISEC 2027, Mérida"
 format:
   revealjs:
     theme: [default, ../../theme.scss]
+execute:
+  echo: false
+  message: false
 ---
 
-## Three topics
+```{r setup}
+library(DHARMa)
+library(glmmTMB)
+stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion("DHARMa") >= "0.6.0")
 
-- Residual autocorrelation
-- Models with a correlation structure
-- Bayesian models and external simulations
+# time series with an AR1 process, and the correct model
+set.seed(1)
+n <- 150
+dat <- data.frame(time = 1:n, x = runif(n, -1, 1), series = factor(1))
+dat$timeF <- factor(dat$time)
+dat$ar <- as.numeric(arima.sim(list(ar = 0.8), n, sd = sqrt(1 - 0.8^2)))
+dat$y <- 1 + dat$x + dat$ar + rnorm(n, sd = 0.7)
+fit <- glmmTMB(y ~ x + ar1(timeF + 0 | series), data = dat)
 
-## Is there autocorrelation?
+res <- list(Conditional = simulateResiduals(fit),
+            Unconditional = simulateResiduals(fit, simulateREs = "unconditional"),
+            Rotated = simulateResiduals(fit, simulateREs = "unconditional", rotation = "fitted"))
+```
 
-- Time, space, phylogeny
-- One test for each
-- Missing predictor or missing structure?
+## Did the structure solve it? {.smaller}
 
-## Did the correlation structure solve it?
+```{r defaultCheck, fig.width = 8, fig.height = 3.2}
+par(cex = 0.9)
+test <- testTemporalAutocorrelation(res$Conditional, time = ~time)
+```
 
-- Conditional residuals: too narrow
-- Unconditional residuals: still correlated
-- Even if the model is correct!
+- Session 2: autocorrelation found, no predictor missing, AR1 structure added
+- Default residuals of the new model: Durbin-Watson test significant (`r sprintf("%.1f", test$statistic)`)
+- But this model is **correct**: data simulated with an AR1 process
 
-## Rotated residuals
+## Three types of residuals {.smaller}
 
-- Remove the correlation described by the model
-- What remains is not explained by it
+```{r threeTypes, fig.width = 8, fig.height = 2.8}
+plotACF <- function(r, main) {
+  a <- acf(r, lag.max = 15, plot = FALSE)$acf[-1]   # without lag 0
+  plot(a, type = "h", lwd = 3, ylim = c(-0.4, 0.6), xlab = "Lag", ylab = "Autocorrelation", main = main)
+  abline(h = 0)
+  abline(h = c(-1, 1) * qnorm(0.975) / sqrt(length(r)), col = "red", lty = 2)
+}
+par(mfrow = c(1, 3), mar = c(4, 4, 2, 1), cex = 0.9)
+for (type in names(res)) plotACF(residuals(res[[type]]), type)
+```
 
-## Bayesian models
+- Correct AR1 model, 60 simulated data sets: the test rejects 92 % (conditional), 100 % (unconditional) and 0 % (rotated)
+- Unconditional: the residuals keep the autocorrelation that the model describes
+- Conditional: why negative?
 
-- Posterior predictive simulations instead of simulations from one estimate
-- brms: directly
-- JAGS, Stan and others: `createDHARMa()`
+## Why conditional residuals mislead {.smaller}
 
-## What createDHARMa() needs
+```{r shrinkage, fig.width = 8, fig.height = 2.9}
+fixedPart <- fixef(fit)$cond[1] + fixef(fit)$cond[2] * dat$x
+show <- 1:50
+layout(matrix(1:2, 1), widths = c(1.8, 1.2))
+par(mar = c(4, 4, 2, 1), cex = 0.9)
+plot(dat$time[show], (dat$y - fixedPart)[show], pch = 16, col = "grey60", ylim = c(-2.8, 3.8),
+     xlab = "Time", ylab = "Data - fixed effects", main = "AR1 process")
+lines(dat$time[show], dat$ar[show], lwd = 2)
+lines(dat$time[show], as.numeric(ranef(fit)$cond$series[1, ])[show], col = "red", lwd = 2)
+legend("topright", c("true", "fitted"), col = c("black", "red"), lwd = 2, bty = "n", horiz = TRUE)
+hist(dat$y - fitted(fit), breaks = 20, freq = FALSE, col = "grey80", border = "white", xlim = c(-2.5, 2.5),
+     ylim = c(0, 0.8), xlab = "Data - fitted values", main = "Too narrow")
+curve(dnorm(x, sd = sigma(fit)), add = TRUE, col = "red", lwd = 2)
+```
 
-- Simulations
-- Observations
-- Ideally: central prediction
+- The fitted process follows the data and absorbs a part of the noise
+- Conditional simulations add the full noise (right, red): residuals too narrow, neighbors negatively correlated
+- One latent value per time step: more data do not help
 
-## Exercise
+## Rotation removes the correlation {.smaller}
 
-- Time series or Bayesian model: choose one
+```{r rotation, fig.width = 8, fig.height = 3.6}
+before <- dat$y - fixedPart
+after <- as.numeric(forwardsolve(t(chol(getResponseCovariance(fit))), before))
+lagPlot <- function(v, main) {
+  r <- cor(v[-n], v[-1])
+  plot(v[-n], v[-1], pch = 16, col = "grey40", xlim = c(-3.2, 3.2), ylim = c(-3.2, 3.2),
+       xlab = "Value at time t", ylab = "Value at time t + 1", main = sprintf("%s: r = %.2f", main, r))
+  abline(h = 0, v = 0, col = "grey70")
+}
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), cex = 0.9)
+lagPlot(before, "Before")
+lagPlot(after, "After")
+```
+
+- Data and unconditional simulations are multiplied with the inverse Cholesky factor of the fitted covariance
+- AR1: what remains is the standardized one-step-ahead prediction error
+
+## How to rotate {.smaller}
+
+::: {style="font-size: 130%;"}
+```r
+res <- simulateResiduals(fit, simulateREs = "unconditional", rotation = "fitted")
+testTemporalAutocorrelation(res, time = ~time)
+
+# several series or grouped residuals: give the rotation again
+resA <- recalculateResiduals(res, sel = ~site == "A", rotation = "fitted")
+```
+:::
+
+| `rotation =` | For | Note |
+|:--|:--|:--|
+| `"fitted"` | glmmTMB: Gaussian, Poisson, negative binomial | no zero-inflation, no prior weights |
+| `"estimated"` | models with unconditional simulations (e.g. spaMM, lme4) | at least 5 simulations per observation: `n = 5 * nobs(fit)` |
+| matrix | your own covariance of the response | in the order of the data |
+
+: {tbl-colwidths="[18,42,40]"}
+
+- Poisson and negative binomial: the tests are only approximate
+
+## The same in space {.smaller}
+
+```{r space, fig.width = 8, fig.height = 3.3}
+set.seed(2)
+nS <- 200
+space <- data.frame(lon = runif(nS), lat = runif(nS), x = runif(nS, -1, 1), all = factor(1))
+D <- as.matrix(dist(space[, c("lon", "lat")]))
+space$y <- space$x + as.numeric(t(chol(exp(-5 * D))) %*% rnorm(nS)) + rnorm(nS, sd = 0.5)
+space$pos <- numFactor(space$lon, space$lat)
+fitS <- glmmTMB(y ~ x + exp(pos + 0 | all), data = space)
+
+# mean correlation of pairs of residuals per distance class
+correlogram <- function(res, main) {
+  z <- scale(residuals(res, quantileFunction = qnorm))[, 1]
+  pairs <- lower.tri(D)
+  class <- cut(D[pairs], 0:10 / 10)
+  p <- testSpatialAutocorrelation(res, x = ~lon, y = ~lat, plot = FALSE)$p.value
+  plot(1:10 / 10 - 0.05, tapply(outer(z, z)[pairs], class, mean), type = "h", lwd = 3, ylim = c(-0.4, 0.8),
+       xlab = "Distance", ylab = "Correlation",
+       main = sprintf("%s: Moran's I, %s", main, if (p < 0.01) "p < 0.01" else sprintf("p = %.2f", p)))
+  abline(h = 0)
+}
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), cex = 0.9)
+correlogram(simulateResiduals(fitS, simulateREs = "unconditional"), "Unconditional")
+correlogram(simulateResiduals(fitS, simulateREs = "unconditional", rotation = "fitted"), "Rotated")
+```
+
+- Correct model with exponential correlation, `exp(pos + 0 | all)`
+- `exp()`, `mat()`, `propto()`: conditional simulations are not available
+- The single rotated residuals depend on the order of the data: careful with maps
+
+## Look beyond lag 1 {.smaller}
+
+```{r ar2, fig.width = 8, fig.height = 3.2}
+set.seed(5)
+datAR2 <- data.frame(time = 1:n, x = runif(n, -1, 1), series = factor(1))
+datAR2$timeF <- factor(datAR2$time)
+datAR2$y <- 1 + datAR2$x + as.numeric(arima.sim(list(ar = c(0.3, 0.5)), n)) + rnorm(n, sd = 0.3)
+fitAR2 <- glmmTMB(y ~ x + ar1(timeF + 0 | series), data = datAR2)
+resAR2 <- simulateResiduals(fitAR2, simulateREs = "unconditional", rotation = "fitted")
+p <- testTemporalAutocorrelation(resAR2, time = ~time, plot = FALSE)$p.value
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), cex = 0.9)
+V <- VarCorr(fitAR2)$cond$series
+plot(1:15 - 0.15, ARMAacf(ar = c(0.3, 0.5), lag.max = 15)[-1], type = "h", lwd = 3, ylim = c(0, 1),
+     xlab = "Lag", ylab = "Autocorrelation", main = "Process")
+lines(1:15 + 0.15, cov2cor(V)[1, 2:16], type = "h", lwd = 3, col = "red")
+abline(h = 0)
+legend("topright", c("true (AR2)", "fitted (AR1)"), col = c("black", "red"), lwd = 3, bty = "n")
+plotACF(residuals(resAR2), sprintf("Rotated residuals, test: p = %.2f", p))
+```
+
+- AR2 data, AR1 model: the test finds no problem, the autocorrelation at lag 2 does
+- Tests are conservative (Gaussian models): covariance fitted to the same data
+- Not significant is only weak evidence for the structure
+
+## Bayesian: simulate from the posterior {.smaller}
+
+```{r posteriorPredictive, fig.width = 8, fig.height = 3.0}
+# linear regression with flat priors: quantile residuals without simulations
+quantileResiduals <- function(n, bayesian) {
+  x <- runif(n)
+  fit <- lm(rnorm(n) ~ x)
+  if (bayesian) pt(resid(fit) / (sigma(fit) * sqrt(1 + hatvalues(fit))), fit$df.residual)
+  else pnorm(resid(fit) / sigma(fit))
+}
+set.seed(1)
+par(mfrow = c(1, 3), mar = c(4, 4, 3, 1), cex = 0.9)
+for (case in list(list(10, FALSE), list(10, TRUE), list(200, TRUE))) {
+  r <- replicate(10000 / case[[1]], quantileResiduals(case[[1]], case[[2]]))
+  hist(r, breaks = 0:20 / 20, freq = FALSE, ylim = c(0, 1.6), col = "grey80", border = "white", xlab = "Residual",
+       main = sprintf("%s,\nn = %d", if (case[[2]]) "Posterior predictive" else "Point estimate", case[[1]]))
+  abline(h = 1, col = "red", lty = 2)
+}
+```
+
+- Correct linear regression; posterior predictive: includes parameter uncertainty
+- Few data: residuals around 0.5, tests conservative; many data: no difference
+- Strong priors: residuals check prior and model together
+
+## Read simulations into DHARMa {.smaller}
+
+::: {style="font-size: 130%;"}
+```r
+res <- createDHARMa(simulatedResponse = sims,   # rows: observations, columns: draws
+                    observedResponse = dat$y,
+                    fittedPredictedResponse = pred)   # without random effects
+plot(res)
+plotResiduals(res, form = dat$x)   # no fitted model: give the variable
+```
+:::
+
+- Stan, JAGS, NIMBLE, own code: everything that can simulate data
+- Simple brms and INLA models: directly with `simulateResiduals()`
+- Samplers usually store the draws in rows: transpose with `t()`
+- `pred`: posterior median **without** the random effects, otherwise the dispersion test can be wrong
+
+## Conditional or unconditional? {.smaller}
+
+::::: {.columns}
+:::: {.column width="50%"}
+**Conditional**
+
+::: {style="font-size: 130%;"}
+```r
+for (i in 1:n)
+  ySim[i] ~ dpois(exp(a + b * x[i] +
+                      RE[site[i]]))
+```
+:::
+
+- Uses the fitted `RE`
+- Dispersion, misfit within sites
+::::
+:::: {.column width="50%"}
+**Unconditional**
+
+::: {style="font-size: 130%;"}
+```r
+for (j in 1:nSites)
+  RESim[j] ~ dnorm(0, tau)
+for (i in 1:n)
+  ySim[i] ~ dpois(exp(a + b * x[i] +
+                      RESim[site[i]]))
+```
+:::
+
+- Simulates new random effects
+- Misfit between sites, with one residual per site
+::::
+:::::
+
+- Same meaning as in session 3, but here **you** write the simulation: do both
+
+## Exercise: choose one (35 min) {.smaller}
+
+- Instructions: document of session 4
+- **A. Time series:** two sites, AR1 model. Did the correlation structure solve the problem?
+- **B. Bayesian model:** counts at 30 sites, posterior sampled in base R. Which problem do conditional and unconditional simulations show?
+
+## Wrap-up {.smaller}
+
+| Problem | Pattern in the residuals | Solution |
+|:--|:--|:--|
+| Misfit | quantile lines curved or shifted | predictor, nonlinearity, interaction |
+| Grouping | groups shifted | random effect |
+| Overdispersion | too many near 0 and 1 | negative binomial, beta-binomial |
+| Underdispersion | too many around 0.5 | zero-inflation, simpler model |
+| Zero-inflation | more zeros than simulated | zero-inflated or hurdle model |
+| Heteroscedasticity | spread changes | `dispformula`, transformation |
+| Autocorrelation | neighbors similar | correlation structure; check with rotation |
+
+: {tbl-colwidths="[21,36,43]"}
+
+- Always first: is a predictor missing? Misfit can look like overdispersion, heteroscedasticity or autocorrelation
+- Check again after every change

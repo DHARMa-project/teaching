@@ -1,5 +1,5 @@
 ---
-title: "Session 4: Advanced topics"
+title: "Session 4: Correlation structures and Bayesian models"
 ---
 
 ## Slides
@@ -10,40 +10,239 @@ title: "Session 4: Advanced topics"
 
 ## Goals
 
-- Test for temporal, spatial and phylogenetic autocorrelation
-- Check a model that already contains a correlation structure
-- Use DHARMa for Bayesian models and other external simulations
+- Check whether a fitted correlation structure accounts for the dependence in the data
+- Know why the default residuals of such models are misleading
+- Use DHARMa for Bayesian models and other simulations that you create yourself
 
-## Part 1: Residual autocorrelation
+## Summary
 
-- Question: is there autocorrelation that the model does not account for?
-- Time: `testTemporalAutocorrelation()`, Durbin-Watson test and autocorrelation plot
-- Space: `testSpatialAutocorrelation()`, Moran's I
-- Phylogeny: `testPhylogeneticAutocorrelation()`, Moran's I
-- Several observations per time or place: first aggregate with `recalculateResiduals()`
-- Before adding a correlation structure: is a predictor missing that varies in time, space or phylogeny?
+**Models with a correlation structure**
 
-## Part 2: Models with a correlation structure
+- Session 2: is there autocorrelation? Now: does the fitted structure, e.g. `ar1()`, `exp()` or `propto()` in glmmTMB, account for it?
+- Conditional residuals (default): too narrow and negatively autocorrelated, even for a correct model
+- Unconditional residuals: still contain the autocorrelation that the model describes
+- Solution: `simulateResiduals(fit, simulateREs = "unconditional", rotation = "fitted")` (since DHARMa 0.6.0)
+- `rotation = "fitted"`: glmmTMB models with Gaussian, Poisson and negative binomial distribution, without zero-inflation and prior weights
+- Other models: `rotation = "estimated"` with at least 5 simulations per observation, or a covariance matrix of the response
+- `recalculateResiduals()` does not keep the rotation: give it again
+- The tests are conservative for Gaussian and only approximate for other models: look at the whole autocorrelation plot, not only at lag 1
 
-- Examples in glmmTMB: `ar1()`, `exp()`, `mat()`, `propto()`
-- New question: does the fitted structure account for the dependence?
-- Conditional residuals (e.g. `ar1()`; not available for `exp()`, `mat()` and `propto()`): too narrow and negatively autocorrelated, even for a correct model
-- Unconditional residuals: still contain the fitted autocorrelation
-- Solution: unconditional and rotated residuals, `simulateResiduals(fit, simulateREs = "unconditional", rotation = "fitted")` (new in DHARMa 0.6.0, for some glmmTMB models)
-- Other models: `rotation = "estimated"` or a covariance matrix
-- Look at the whole autocorrelation plot, not only at the test
-- Details: `vignette("DHARMaForCovarianceStructures", package = "DHARMa")` (from DHARMa 0.6.0)
+**Bayesian models and other simulations**
 
-## Part 3: Bayesian models and external simulations
+- Posterior predictive simulations include the parameter uncertainty; for many data, the residuals are the same as for a point estimate
+- `createDHARMa()` needs a matrix of simulations (one row per observation, one column per simulation), the observed response and ideally a prediction
+- Prediction: median at the population level, without the random effects; otherwise the dispersion test can be wrong
+- Hierarchical models: you decide in your code whether the random effects are simulated again (unconditional) or not (conditional); both have the same advantages and problems as in session 3
+- Simple brms and INLA models: directly with `simulateResiduals()`
 
-- Quantile residuals from posterior predictive simulations: these include parameter uncertainty
-- Simple brms models: directly with `simulateResiduals()`
-- Any other software (e.g. JAGS, Stan): read in the simulations with `createDHARMa()`
-- Needed: matrix of simulations (one row per observation, one column per simulation), observed response, ideally a central prediction (e.g. median)
-- Hierarchical models: decide in the model code whether the random effects are simulated again
-- Details: `vignette("DHARMaForBayesians", package = "DHARMa")`
+```{r setup, message = FALSE}
+library(DHARMa)
+library(glmmTMB)
+stopifnot("Please install DHARMa 0.6.0 (see the workshop page)" = packageVersion("DHARMa") >= "0.6.0")
+```
 
-## Exercise (choose one)
+Choose exercise A or B (35 min).
 
-- Time series: find the autocorrelation, fit an AR1 model, check it with rotated residuals
-- Bayesian: read in prepared posterior predictive simulations and find the problem
+## Exercise A: time series (35 min)
+
+A variable `y` was measured at two sites in 120 time steps. Question: what is the effect of `x`?
+
+```{r exerciseA}
+set.seed(11)
+series <- data.frame(site = factor(rep(c("A", "B"), each = 120)), time = rep(1:120, 2), x = runif(240, -1, 1))
+series$timeF <- factor(series$time)
+process <- replicate(2, arima.sim(list(ar = c(0.3, 0.5)), 120))   # one process per site
+series$y <- 1 + 0.5 * series$x + as.numeric(process) + rnorm(240, sd = 0.5)
+
+fit0 <- glmmTMB(y ~ x, data = series)
+fit1 <- glmmTMB(y ~ x + ar1(timeF + 0 | site), data = series)
+```
+
+1. Test `fit0` for temporal autocorrelation. The test needs one residual per time step: select one site with `recalculateResiduals(res, sel = ~site == "A")`.
+2. Do the same for `fit1` with the default (conditional) and with unconditional simulations. What would you conclude about the AR1 structure?
+3. Calculate rotated residuals of `fit1` and test both sites. What happens if you forget the rotation in `recalculateResiduals()`?
+4. Look at the autocorrelation plots of the rotated residuals. Is the AR1 structure adequate? How can you see from the simulation code what is missing?
+5. Compare the effect of `x` and its standard error in `fit0` and `fit1`. How much does the remaining problem matter for the question?
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+**1. Model without correlation structure**
+
+```{r solutionA1, fig.width = 9, fig.height = 4}
+res0 <- simulateResiduals(fit0)
+testTemporalAutocorrelation(recalculateResiduals(res0, sel = ~site == "A"), time = ~time)
+```
+
+- Clear positive autocorrelation (Durbin-Watson statistic below 2)
+
+**2. AR1 model, residuals without rotation**
+
+```{r solutionA2, message = FALSE}
+durbinWatson <- function(res, site, rotation = NULL) {
+  resSite <- recalculateResiduals(res, sel = series$site == site, rotation = rotation)
+  test <- testTemporalAutocorrelation(resSite, time = ~time, plot = FALSE)
+  c(test$statistic, p = test$p.value)
+}
+resConditional <- simulateResiduals(fit1)
+resUnconditional <- simulateResiduals(fit1, simulateREs = "unconditional")
+rbind(conditional = durbinWatson(resConditional, "A"),
+      unconditional = durbinWatson(resUnconditional, "A"))
+```
+
+- Conditional: *negative* autocorrelation (above 2); unconditional: positive autocorrelation, as without the structure
+- Wrong conclusions: "the AR1 structure overcorrects" or "the AR1 structure does not work". Both results also occur for a correct model, so they say nothing about the structure
+
+**3. Rotated residuals**
+
+```{r solutionA3}
+resRotated <- simulateResiduals(fit1, simulateREs = "unconditional", rotation = "fitted")
+rbind(siteA = durbinWatson(resRotated, "A", rotation = "fitted"),
+      siteB = durbinWatson(resRotated, "B", rotation = "fitted"),
+      siteA_forgotten = durbinWatson(resRotated, "A"))
+```
+
+- With rotation, the tests are not significant. Without it, DHARMa returns the unrotated residuals (with a message)
+
+**4. The whole autocorrelation plot**
+
+```{r solutionA4, fig.width = 9, fig.height = 4}
+par(mfrow = c(1, 2))
+for (site in c("A", "B")) {
+  resSite <- recalculateResiduals(resRotated, sel = series$site == site, rotation = "fitted")
+  acf(residuals(resSite), main = paste("Site", site))
+}
+```
+
+- At both sites, the autocorrelation at lag 2 is above the bounds, although the test is not significant: the test looks only at lag 1, which the fitted AR1 parameter has already absorbed, and it is conservative
+- Reason: each value depends on the *two* previous ones, `ar = c(0.3, 0.5)`. An AR1 process cannot describe this
+- Next step with real data: first look for a missing predictor or a cycle, then for a structure with more lags, e.g. `ar(p = 2)` in brms or `ARp()` in spaMM
+
+**5. Consequences**
+
+```{r solutionA5}
+rbind(fit0 = summary(fit0)$coefficients$cond["x", ],
+      fit1 = summary(fit1)$coefficients$cond["x", ])
+```
+
+- Here, `x` varies independently in time. The AR1 model explains a part of the variation of `y`, so that the standard error of `x` becomes *smaller*, not larger
+- The remaining autocorrelation at lag 2 has little influence on this effect. It would matter more for a predictor that is autocorrelated itself, for the uncertainty of the mean, and for predictions in time
+:::
+
+## Exercise B: Bayesian model (35 min)
+
+Counts of a species at 30 sites with 8 visits each. The time spent per visit (`effort`, in hours) differs. A colleague has fitted a Poisson model with a mean abundance per site, $\lambda_j$, which follows a gamma distribution:
+
+$$\text{count}_i \sim \text{Poisson}(\lambda_{\text{site}(i)} \cdot \text{effort}_i), \quad \lambda_j \sim \text{Gamma}(\text{shape}, \text{rate})$$
+
+This model needs no MCMC software: the function below draws from the posterior in base R. You can treat it like the output of Stan or JAGS.
+
+```{r exerciseB}
+set.seed(1)
+counts <- data.frame(site = gl(30, 8), elevation = rep(runif(30, -1, 1), each = 8),
+                     effort = round(runif(240, 1, 4), 1))
+abundance <- exp(1.5 + counts$elevation + rnorm(30, sd = 0.3)[counts$site])
+counts$count <- rnbinom(240, mu = counts$effort * abundance, size = 4)
+
+# posterior on a grid; prior: log(shape) and log(mean) uniform between log(0.1) and log(50)
+samplePosterior <- function(count, effort, site, nDraws = 1000) {
+  sumCount <- tapply(count, site, sum)
+  sumEffort <- tapply(effort, site, sum)
+  values <- exp(seq(log(0.1), log(50), length.out = 60))
+  grid <- expand.grid(shape = values, mean = values)
+  grid$rate <- grid$shape / grid$mean
+  logPosterior <- mapply(function(shape, rate)
+    sum(lgamma(shape + sumCount) - lgamma(shape) + shape * log(rate) -
+          (shape + sumCount) * log(rate + sumEffort)), grid$shape, grid$rate)
+  draws <- grid[sample(nrow(grid), nDraws, replace = TRUE, prob = exp(logPosterior - max(logPosterior))), ]
+  lambda <- sapply(levels(site), function(j)
+    rgamma(nDraws, draws$shape + sumCount[j], draws$rate + sumEffort[j]))
+  list(shape = draws$shape, rate = draws$rate, lambda = lambda)   # lambda: one row per draw, one column per site
+}
+posterior <- samplePosterior(counts$count, counts$effort, counts$site)
+```
+
+1. Simulate new counts from the posterior, conditional on the fitted `lambda` of the sites: one simulated data set per posterior draw. Which shape must the matrix have for `createDHARMa()`?
+2. Create the DHARMa object. As prediction, use the median of `shape / rate` multiplied with the effort. Which problem do you see in `plot()`?
+3. Simulate again with a *new* `lambda` for each site from the gamma distribution (unconditional). What changes?
+4. `elevation` is not in the model. Plot one residual per site against it, with the unconditional simulations.
+5. How would you change the model? What would you have missed with only one of the two types of simulations?
+
+::: {.callout-note collapse="true"}
+## Hint: code for the conditional simulations
+
+```{r hintB}
+#| eval: false
+lambda <- t(posterior$lambda[, counts$site])   # rows: observations, columns: draws
+sims <- matrix(rpois(length(lambda), lambda * counts$effort), nrow = nrow(counts))
+```
+:::
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+**1. and 2. Conditional simulations**
+
+```{r solutionB1, fig.width = 9, fig.height = 4.5}
+simulateCounts <- function(lambda) {
+  lambda <- t(lambda[, counts$site])   # rows: observations, columns: draws
+  matrix(rpois(length(lambda), lambda * counts$effort), nrow = nrow(counts))
+}
+prediction <- median(posterior$shape / posterior$rate) * counts$effort
+
+resConditional <- createDHARMa(simulateCounts(posterior$lambda), counts$count, prediction)
+plot(resConditional)
+```
+
+- One row per observation, one column per draw; samplers usually return the transposed matrix
+- Strong overdispersion within the sites: the counts vary more between visits than a Poisson distribution allows
+
+**3. Unconditional simulations**
+
+```{r solutionB2, fig.width = 9, fig.height = 4.5}
+newLambda <- replicate(30, rgamma(1000, posterior$shape, posterior$rate))   # one column per site
+resUnconditional <- createDHARMa(simulateCounts(newLambda), counts$count, prediction)
+plot(resUnconditional)
+```
+
+- The dispersion test is no longer significant: the variation between the simulated sites hides the overdispersion within the sites, as in session 3
+- The other tests still show a problem, but not which one. Wrong conclusion from this plot alone: "the dispersion is fine"
+
+**4. Missing predictor**
+
+```{r solutionB3, fig.width = 5, fig.height = 4.5}
+perSite <- recalculateResiduals(resUnconditional, group = counts$site)
+plotResiduals(perSite, form = tapply(counts$elevation, counts$site, mean), xlab = "elevation")
+```
+
+- Clear trend: the abundance increases with elevation. The model has described this effect as unexplained variation between the sites
+
+**5. Better model**
+
+- Two changes: `elevation` as predictor, and a distribution with more variance, e.g. negative binomial
+- Only conditional simulations: overdispersion found, but the reason for the differences between the sites is easily missed. Only unconditional simulations: overdispersion missed
+- In Stan or JAGS, you would now change the model and repeat the check. A quick test of the idea with glmmTMB:
+
+```{r solutionB4, fig.width = 9, fig.height = 4.5}
+fit <- glmmTMB(count ~ elevation + offset(log(effort)) + (1 | site), family = nbinom2, data = counts)
+plot(simulateResiduals(fit))
+```
+:::
+
+::: {.callout-note collapse="true"}
+## The spatial model of session 2
+
+The last model of exercise 2 in session 2, with a spatial correlation structure instead of the missing predictor, is checked in the same way:
+
+```{r spatialCheck}
+#| eval: false
+res <- simulateResiduals(fit3, simulateREs = "unconditional", rotation = "fitted")
+testSpatialAutocorrelation(res, x = ~lon, y = ~lat)
+```
+:::
+
+## References
+
+- `vignette("DHARMaForCovarianceStructures", package = "DHARMa")`: temporal, spatial and phylogenetic structures, supported packages, limits of the rotation
+- `vignette("DHARMaForBayesians", package = "DHARMa")`: example with JAGS, differences between Bayesian and maximum likelihood residuals
+- Conn, P. B., Johnson, D. S., Williams, P. J., Melin, S. R., & Hooten, M. B. (2018). A guide to Bayesian model checking for ecologists. *Ecological Monographs* 88, 526-542. <https://doi.org/10.1002/ecm.1314>
