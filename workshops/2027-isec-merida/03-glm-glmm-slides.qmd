@@ -108,7 +108,7 @@ histogram(10, "Unconditional")
 |:--|:--|:--|
 | Dispersion | **yes** | low power |
 | Misfit within groups | yes | yes |
-| Misfit between groups | often hidden, unless grouped | **yes**, with one residual per group |
+| Misfit between groups | often hidden by the random effects | **yes**, with one residual per group |
 | Distribution of the random effects | not checked | included |
 | Few observations per group | can reject correct models | **reliable** |
 | Few groups | **reliable** | can reject correct models: use one residual per group |
@@ -178,7 +178,7 @@ for (name in names(responses)) {
 ```
 
 - All three are significantly overdispersed, but negative binomial is the answer only to the last one
-- A slope or curve is misfit; shifted, parallel lines are a dispersion problem
+- Lines move together: misfit; outer lines too far apart everywhere: dispersion problem
 - First plot the residuals against all predictors, also missing ones (here z)
 
 ## Many zeros are not zero-inflation {.smaller}
@@ -242,7 +242,7 @@ for (name in names(grouped))
 
 - Instructions: document of session 3
 - 0/1 data, GLMM with site as random effect
-- The standard plot shows no significant problem. Would you trust the model?
+- Is the standard plot enough to trust the model?
 
 ## Solutions per problem {.smaller}
 

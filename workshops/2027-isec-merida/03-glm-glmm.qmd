@@ -158,7 +158,7 @@ ziFood <- update(fit4, ziformula = ~ FoodTreatment)
 AIC(fit1, fit2, fit3, ziConstant, ziFood, fit4)
 ```
 
-- Much better, also in the comparison of the models with AIC. A constant zero-inflation is not enough: the additional zeros depend on the food treatment, but hardly on the sex of the parent
+- Much better, also in the comparison of the models with AIC. A constant zero-inflation is not enough: the additional zeros depend on the food treatment. The evidence for the sex of the parent is weak (AIC difference about 2); we keep it, because it is part of the question
 - Some tests are still significant (quantile test; the dispersion test changes with the seed of the simulations), but the deviations are small. With 599 observations, look at the size of the pattern, not only at the p-value
 - Interpretation changes: the treatment now has two effects, on the number of calls and on the probability of an additional zero. `fixef(fit4)$cond` alone is no longer the total effect
 
@@ -177,7 +177,7 @@ sapply(list(fit4 = res4, fit5 = res5), function(res)
 # the same random effect for the zeros
 fit6 <- update(fit5, ziformula = ~ FoodTreatment + SexParent + (1 | NestNight))
 
-# effect of the food treatment (for visits of the female, the reference level)
+# effect of the food treatment (calls: for visits of the female, the reference level)
 sapply(list(fit4 = fit4, fit5 = fit5, fit6 = fit6), function(fit)
   c(calls = summary(fit)$coefficients$cond["FoodTreatmentSatiated", 1:2],
     zeros = summary(fit)$coefficients$zi["FoodTreatmentSatiated", 1:2]))
@@ -185,9 +185,10 @@ AIC(fit4, fit5, fit6)
 ```
 
 - Visits in the same night are not independent replicates of the treatment: the model needs a random effect for the night, here nest x treatment, in both parts of the model
-- The grouped dispersion test is not significant, but the residuals of `fit4` differ between the nights, and those of `fit5` do not: one non-significant test does not mean that nothing is missing
-- The standard errors of the treatment effect increase; for the zeros, the standard error more than doubles (`fit6`)
-- The random effects have to follow from the design of the study. A residual test does not replace this
+- The grouped dispersion test is not significant, but the residuals of `fit4` differ between the nights, and those of `fit5`, which fits these differences, do not: one non-significant test does not mean that nothing is missing
+- `fit6` has the lowest AIC. The effect on the zeros is larger there, but its standard error more than doubles, so that the evidence is weaker
+- Do not repeat the check of the nights for `fit6`: at present, random effects in `ziformula` are simulated anew also with conditional simulations, so that the residuals still differ between the nights
+- The random effects have to follow from the design of the study. A residual test does not replace this. In your own analysis, include them from the start (session 2)
 :::
 
 ## Exercise 2: hidden misfit in 0/1 data (20 min)
@@ -239,7 +240,7 @@ plotElevation(recalculateResiduals(resUnconditional, group = ~site), "unconditio
 ```
 
 - Conditional residuals of single observations: hardly any pattern (the quantile test is significant in only about 15 % of such data sets), because the random effects of the sites have absorbed the curve and 0/1 data contain little information per observation
-- Unconditional or grouped residuals: clear curve. Grouping also helps for the conditional residuals, because the estimated random effects are shrunk towards zero and leave a part of the misfit in each site
+- Unconditional or grouped residuals: clear curve. For 0/1 data, grouping also helps for the conditional residuals (for counts, use unconditional simulations), because the estimated random effects are shrunk towards zero and leave a part of the misfit in each site
 
 **3. Corrected model**
 
