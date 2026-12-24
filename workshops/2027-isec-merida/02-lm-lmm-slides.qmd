@@ -150,7 +150,7 @@ for (name in names(designs)) {
 - Instructions: document of session 2
 - Insect biomass in three habitats and three nutrient treatments
 - Find the problems, correct the model and check again
-- What changes in the results?
+- If you have time: what changes in the results?
 
 ## Dependence within groups {.smaller}
 
@@ -239,5 +239,5 @@ A correlation structure on top of a wrong mean absorbs the misfit: the test is s
 ## Exercise 2: plants in space (20 min) {.smaller}
 
 - Instructions: document of session 2
-- Does nitrogen increase plant growth? The p-value is small, and no test in `plot(res)` is significant
+- Does nitrogen increase plant growth? The p-value is small
 - Would you trust the effect?

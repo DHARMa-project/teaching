@@ -35,6 +35,7 @@ About half of the time is hands-on. We assume that you know GLMMs and have fitte
 | 15:15 | *Break* | |
 | 15:30 | [4. Correlation structures and Bayesian models](04-advanced-topics.qmd) | [Slides](04-advanced-topics-slides.qmd) |
 | 16:45 | Wrap-up: questions, own data | |
+| 17:00 | *End* | |
 
 : {tbl-colwidths="[12,68,20]"}
 

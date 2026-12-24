@@ -92,7 +92,7 @@ fit1 <- glmmTMB(SiblingNegotiation ~ FoodTreatment * SexParent + offset(log(Broo
 2. Plot the residuals against all variables of the data set, also against `ArrivalTime`. Improve the model for the mean. Does this solve the dispersion problem?
 3. Change the distribution to `family = nbinom1`. What does the dispersion test show now, and what does it mean?
 4. Add a model for the zeros (`ziformula`). Which predictors does it need? Would you stop here?
-5. The food treatment was applied to a whole nest for one night. Which random effect is missing? Do the residuals show it? How do the standard errors of the treatment effect change?
+5. If you have time: the food treatment was applied to a whole nest for one night. Which random effect is missing? Do the residuals show it? How do the standard errors of the treatment effect change?
 
 Hint for 2: a flexible curve without additional packages is `splines::ns(ArrivalTime, df = 5)`.
 
@@ -191,7 +191,7 @@ AIC(fit4, fit5, fit6)
 - The random effects have to follow from the design of the study. A residual test does not replace this. In your own analysis, include them from the start (session 2)
 :::
 
-## Exercise 2: hidden misfit in 0/1 data (20 min)
+## Exercise 2: occurrence of a species (20 min)
 
 We simulate the occurrence of a species at 60 sites with 10 surveys each. The elevation is constant within a site, the temperature changes between surveys.
 
@@ -240,7 +240,7 @@ plotElevation(recalculateResiduals(resUnconditional, group = ~site), "unconditio
 ```
 
 - Conditional residuals of single observations: hardly any pattern (the quantile test is significant in only about 15 % of such data sets), because the random effects of the sites have absorbed the curve and 0/1 data contain little information per observation
-- Unconditional or grouped residuals: clear curve. For 0/1 data, grouping also helps for the conditional residuals (for counts, use unconditional simulations), because the estimated random effects are shrunk towards zero and leave a part of the misfit in each site
+- Unconditional or grouped residuals: clear curve. For 0/1 data, grouping also helps for the conditional residuals, because the estimated random effects are shrunk towards zero and leave a part of the misfit in each site. For counts, use unconditional simulations: tests of grouped conditional residuals often reject correct models
 
 **3. Corrected model**
 

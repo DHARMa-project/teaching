@@ -69,8 +69,8 @@ fit1 <- lm(biomass ~ habitat * treatment + temp + elevation, data = Insects)
 
 1. Compare `plot(fit1)` with `plot(simulateResiduals(fit1))`. Which problem do you suspect?
 2. Plot the residuals against all variables of the data set, also those not in the model. Which variable causes the problem?
-3. Correct the model with `glmmTMB()` and its argument `dispformula`, and check it again. Is anything left?
-4. Compare the standard errors of the treatment effects in the first and the last model, for forest (the reference level) and for grassland (change the reference level with `relevel()`), and test the interaction in both. What changes in the answer to the question?
+3. Correct the model with `glmmTMB()` and check it again. Is anything left?
+4. If you have time: compare the standard errors of the treatment effects in the first and the last model, for forest (the reference level) and for grassland (change the reference level with `relevel()`), and test the interaction in both. What changes in the answer to the question?
 
 ::: {.callout-tip collapse="true"}
 ## Solution

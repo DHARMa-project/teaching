@@ -178,7 +178,7 @@ abline(h = nSim / 20, col = "red", lty = 2)
 ```
 
 - Correct AR1 models, rotated residuals: hardly any small p-values (red: expected)
-- Reason: the model was fitted to the same data (left: the covariance; right: the mean, see session 1)
+- Reason: the model was fitted to the same data (left: the covariance; right: mean and variance, see session 1)
 - Fitted AR1: the autocorrelation at lag 1 is absorbed, but the Durbin-Watson test looks only there. Look at the whole autocorrelation plot
 
 ## Bayesian: simulate from the posterior {.smaller}
@@ -218,7 +218,7 @@ plotResiduals(res, form = dat$x)   # no fitted model: give the variable
 :::
 
 - Stan, JAGS, NIMBLE, own code: everything that can simulate data
-- Simple brms and INLA models: directly with `simulateResiduals()`
+- Simple brms, INLA and inlabru models: directly with `simulateResiduals()`
 - Samplers usually store the draws in rows: transpose with `t()`
 - `pred`: posterior median **without** the random effects, otherwise the dispersion test can be wrong
 
@@ -274,7 +274,7 @@ for (i in 1:n) {
 | Misfit | quantile lines move together | predictor, nonlinearity, interaction |
 | Grouping | groups shifted | random effect |
 | Overdispersion | too many near 0 and 1 | negative or beta-binomial |
-| Underdispersion | too many around 0.5 | simpler model, zero-inflation |
+| Underdispersion | too many around 0.5 | simpler model, zero-inflation, generalized Poisson |
 | Zero-inflation | more zeros than simulated | zero-inflated or hurdle model |
 | Heteroscedasticity | spread changes | `dispformula`, transformation |
 | Autocorrelation | neighbors similar | correlation structure; check with rotation |

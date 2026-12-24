@@ -216,7 +216,7 @@ Check again after every step: one problem can create or hide another
 - Instructions: document of session 3
 - Do the calls of owl nestlings depend on the food treatment and on the sex of the parent?
 - Start: Poisson GLMM; improve it step by step
-- Is the final model good enough? Does it fit the design of the study?
+- Is the final model good enough? If you have time: does it fit the design of the study?
 
 ## 0/1 data: group the residuals {.smaller}
 
@@ -238,7 +238,7 @@ for (name in names(grouped))
 - `recalculateResiduals(res, group = ...)`: sums per group behave like *k*/*n* data
 - Group by something related to the misfit: random effect, space, a predictor (here z)
 
-## Exercise 2: hidden misfit (20 min) {.smaller}
+## Exercise 2: occurrence of a species (20 min) {.smaller}
 
 - Instructions: document of session 3
 - 0/1 data, GLMM with site as random effect

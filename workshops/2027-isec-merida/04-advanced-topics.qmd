@@ -36,7 +36,7 @@ title: "Session 4: Correlation structures and Bayesian models"
 - `createDHARMa()` needs a matrix of simulations (one row per observation, one column per simulation), the observed response and ideally a prediction
 - Prediction: posterior median of the population-level prediction (without the random effects); otherwise the dispersion test can be wrong
 - Hierarchical models: you decide in your code whether the random effects are simulated again (unconditional) or not (conditional); both have the same advantages and problems as in session 3
-- Simple brms and INLA models: directly with `simulateResiduals()`
+- Simple brms, INLA and inlabru models: directly with `simulateResiduals()`
 
 ```{r setup, message = FALSE}
 library(DHARMa)
