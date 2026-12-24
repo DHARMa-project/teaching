@@ -18,10 +18,10 @@ title: "Session 2: LMs and LMMs"
 
 **Standard and quantile residuals**
 
-- LM: the quantile residual is the position of the standardized residual in the normal distribution; both contain the same information
+- LM: the quantile residual is the position of the standardized residual in the normal distribution; both contain the same information, except in the tails: beyond the simulations, DHARMa shows an outlier, but not how extreme it is
 - `residuals(res, quantileFunction = qnorm)` transforms quantile residuals to the normal scale
 - DHARMa does not measure influence: use `plot(lm)` or Cook's distance for this
-- LMM: the default residuals check the residual error; check the distribution of the random effects separately (`ranef()`)
+- LMM: the default (conditional) residuals check the residual error; check the distribution of the random effects separately (`ranef()`)
 
 **Misfit**
 
@@ -37,9 +37,10 @@ title: "Session 2: LMs and LMMs"
 **Non-independence**
 
 - Groups: `plotResiduals(res, form = ~group)`; time, space, phylogeny: `testTemporalAutocorrelation()`, `testSpatialAutocorrelation()`, `testPhylogeneticAutocorrelation()`
-- One residual per time, location or species: aggregate with `recalculateResiduals()` if necessary
-- Consequence: usually too small standard errors
-- First look for a missing predictor, then add a random effect or a correlation structure
+- The tests need one residual per time point, location or species: aggregate with `recalculateResiduals(res, group = ...)`; test several independent time series one by one with `sel = ...`
+- Consequence: usually too small standard errors for predictors that are themselves grouped or autocorrelated
+- Groups known from the design (observer, plot): include the random effect from the start
+- Time, space, phylogeny: first look for a missing predictor, then add a correlation structure
 
 ```{r setup, message = FALSE}
 library(DHARMa)
@@ -69,7 +70,7 @@ fit1 <- lm(biomass ~ habitat * treatment + temp + elevation, data = Insects)
 1. Compare `plot(fit1)` with `plot(simulateResiduals(fit1))`. Which problem do you suspect?
 2. Plot the residuals against all variables of the data set, also those not in the model. Which variable causes the problem?
 3. Correct the model with `glmmTMB()` and its argument `dispformula`, and check it again. Is anything left?
-4. Compare the standard errors of the first and the last model, separately for forest and grassland. Which conclusions would have changed?
+4. Compare the standard errors of the treatment effects in the first and the last model, for forest (the reference level) and for grassland (change the reference level with `relevel()`). What changes in the answer to the question?
 
 ::: {.callout-tip collapse="true"}
 ## Solution
@@ -110,31 +111,39 @@ res2 <- simulateResiduals(fit2)
 res3 <- simulateResiduals(fit3)
 
 par(mfrow = c(2, 2))
-plotResiduals(res2, form = Insects$habitat, xlab = "habitat", main = "dispformula")
-plotResiduals(res1, form = Insects$observer, xlab = "observer", main = "lm")
-plotResiduals(res2, form = Insects$observer, xlab = "observer", main = "dispformula")
-plotResiduals(res3, form = Insects$observer, xlab = "observer", main = "dispformula + observer")
+plotResiduals(res2, form = Insects$habitat, xlab = "habitat (dispformula)")
+plotResiduals(res1, form = Insects$observer, xlab = "observer (lm)")
+plotResiduals(res2, form = Insects$observer, xlab = "observer (dispformula)")
+plotResiduals(res3, form = Insects$observer, xlab = "observer (dispformula + random effect)")
 ```
 
 - The variance model solves the first problem, but not the second one: the observers differ in their mean. The random effect solves it
-- `plot(res2)` shows no problem at all: a missing random effect is visible only against the grouping variable
+- `plot(res2)` shows no problem: here, the missing random effect is visible only against the grouping variable
 
 **4. Consequences**
 
 ```{r insects5}
-standardErrors <- cbind(lm = summary(fit1)$coefficients[, "Std. Error"],
-                        final = summary(fit3)$coefficients$cond[, "Std. Error"])
-round(cbind(standardErrors, ratio = standardErrors[, "final"] / standardErrors[, "lm"]), 4)
+compare <- function(reference) {
+  Insects$habitat <- relevel(Insects$habitat, reference)
+  first <- update(fit1, data = Insects)
+  last <- update(fit3, data = Insects)
+  effects <- grep("^treatment", names(coef(first)))
+  first <- summary(first)$coefficients[effects, ]
+  last <- summary(last)$coefficients$cond[effects, ]
+  signif(cbind(SE.first = first[, 2], SE.last = last[, 2], p.first = first[, 4], p.last = last[, 4]), 2)
+}
+compare("forest")
+compare("grassland")
+anova(update(fit3, . ~ . - habitat:treatment), fit3)
 ```
 
-- Forest is the reference habitat: the standard errors of its treatment effects were almost three times too large
-- Contrasts with grassland: too small, because the LM averages the variance over all habitats
-- The estimates hardly change. Here, the treatment effects are strong and the main conclusions stay the same; weak effects in forest would have been missed
+- The LM averages the variance over all habitats. Forest: the standard errors were almost three times too large. Grassland: they were too small by a third, and the evidence for one treatment effect is much weaker in the last model
+- The treatment effect depends on the habitat, in both models (`anova(fit1)` for the LM). In this example, no conclusion changes at the 5 % level, but weak effects in forest could have been missed
 :::
 
-## Exercise 2: missing predictor or missing structure? (20 min)
+## Exercise 2: plants in space (20 min)
 
-We simulate the growth of plants on 150 plots. Nitrogen and soil moisture were measured on each plot. Both vary smoothly in space.
+We simulate the growth of plants on 150 plots. Nitrogen and soil moisture were measured on each plot. Both vary smoothly in space. Do not look at the details of the simulation before you have finished: they contain the answers.
 
 ```{r exercise2}
 set.seed(10)
@@ -146,7 +155,7 @@ simulatePlants <- function(n = 150) {
   plants <- data.frame(lon = runif(n), lat = runif(n))
   plants$moisture <- smoothField(plants[, c("lon", "lat")])
   plants$nitrogen <- smoothField(plants[, c("lon", "lat")])
-  plants$growth <- 10 + 1.5 * plants$moisture + rnorm(n)   # nitrogen has no effect
+  plants$growth <- 10 + 1.5 * plants$moisture + rnorm(n)
   plants
 }
 plants <- simulatePlants()
@@ -170,7 +179,7 @@ fit3 <- glmmTMB(growth ~ nitrogen + exp(pos + 0 | all), data = plants)
 ::: {.callout-tip collapse="true"}
 ## Solution
 
-**1. and 2. Standard plot and spatial test**
+**1. and 2. DHARMa plot and spatial test**
 
 ```{r plants1, fig.width = 9, fig.height = 4.5}
 res1 <- simulateResiduals(fit1)
@@ -181,8 +190,9 @@ plot(res1)
 testSpatialAutocorrelation(res1, x = ~lon, y = ~lat)
 ```
 
-- The standard plot shows no significant problem, because it does not use the coordinates
-- Strong spatial autocorrelation: 150 plots contain much less information than 150 independent observations, so the p-value of nitrogen is too small
+- No test in the DHARMa plot is significant. There is a slight curve, but the plot does not use the coordinates, so you cannot see that the problem is spatial. With other seeds, the quantile test is sometimes significant; the spatial test finds the problem almost always
+- Clear spatial autocorrelation (Moran's I is small, because it is calculated from all pairs of plots, also distant ones)
+- Nitrogen varies smoothly in space as well: about its effect, the 150 plots contain much less information than 150 independent observations, so its p-value is too small
 
 **3. Missing predictor**
 
@@ -208,7 +218,7 @@ rbind(lm = summary(fit1)$coefficients["nitrogen", ],
       spatial = summary(fit3)$coefficients$cond["nitrogen", ])
 ```
 
-- The effect of nitrogen was an artifact: two smooth variables are often correlated by chance
+- The effect of nitrogen was an artifact (it has no effect in the simulation): two smooth variables are often correlated by chance
 - The spatial model corrects the p-value as well, but with a larger standard error than the model with moisture, and it does not tell you that moisture is the cause
 - Use the structure for what remains after the predictors, not instead of them. How to check `fit3` with DHARMa: session 4
 
@@ -219,6 +229,8 @@ set.seed(1)
 pValues <- replicate(200, summary(lm(growth ~ nitrogen, data = simulatePlants()))$coefficients["nitrogen", 4])
 mean(pValues < 0.05)
 ```
+
+- In more than half of the data sets, instead of 5 %
 :::
 
 ## References
