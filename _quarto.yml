@@ -34,6 +34,7 @@ website:
         href: https://github.com/DHARMa-project/teaching
         aria-label: GitHub repository
   page-navigation: true
+  page-footer: "Texts and slides: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), code: MIT ([license](https://github.com/DHARMa-project/teaching/blob/main/LICENSE.md))"
   sidebar:
     - id: isec2027
       contents:
