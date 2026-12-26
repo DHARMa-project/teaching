@@ -1,0 +1,3 @@
+# The stored results in _freeze/ are used: the documents were rendered with the DHARMa version of their time
+execute:
+  freeze: true

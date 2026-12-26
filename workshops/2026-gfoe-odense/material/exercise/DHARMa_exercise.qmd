@@ -2,7 +2,6 @@
 title: "Your Solution for DHARMa Exercise GfÖ-NSO 2026"
 format:
   html:
-    embed-resources: true
     toc: true
     toc-depth: 2
 editor: visual

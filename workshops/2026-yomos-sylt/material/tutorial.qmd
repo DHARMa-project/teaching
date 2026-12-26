@@ -11,8 +11,6 @@ author:
 format:
   html:
     toc: true
-    theme: [default]
-    embed-resources: true
 editor:
   markdown:
     wrap: 80
@@ -178,7 +176,7 @@ par(mfrow=c(1,1))
 hierarchical models/**random effects**
 
 ::: {style="position: center;"}
-
+![](../../../images/sites.svg){fig-alt="Observations grouped in sites"}
 :::
 
 
@@ -656,7 +654,18 @@ For DHARMa version 0.5.0, the default was changed from **unconditional** to **co
 - with this residual definition, we can analyse any model with any distribution, and quantile residuals should always be uniform when model is correct
 
 ::: {style="position: center;"}
-
+```{r, echo=F, fig.width=6, fig.height=5, out.width="100%"}
+set.seed(1)
+simulated <- rlnorm(1000, 0.4, 0.4)
+observed <- 2.5
+hist(simulated, breaks = 40, freq = FALSE, col = "grey80", border = "white", ylim = c(0, 1.05), main = "",
+     xlab = "Simulated values for one data point", ylab = "(Cumulative) density")
+curve(ecdf(simulated)(x), add = TRUE, lwd = 2, n = 500)
+arrows(observed, ecdf(simulated)(observed), c(observed, par("usr")[1]), c(0, ecdf(simulated)(observed)),
+       col = "red", lwd = 2, length = 0.1)
+text(observed, 0.4, "observed value", pos = 4, col = "red")
+text(par("usr")[1], ecdf(simulated)(observed), "scaled residual", adj = c(-0.1, -0.5), col = "red")
+```
 
 :::
 

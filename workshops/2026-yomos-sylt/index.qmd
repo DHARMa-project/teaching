@@ -10,7 +10,7 @@ toc: false
 ---
 
 ::: {.callout-note}
-This is the material as used in the workshop, without its images. It was written for an earlier version of DHARMa, so results can differ from the current version. For current material see the [ISEC 2027 workshop](../2027-isec-merida/index.qmd).
+This is the material as used in the workshop, rendered with DHARMa 0.5.0, the version at that time. Results can differ from the current version. Some images were replaced by our own drawings. For current material see the [ISEC 2027 workshop](../2027-isec-merida/index.qmd).
 :::
 
 ## Content
@@ -18,6 +18,20 @@ This is the material as used in the workshop, without its images. It was written
 - Short introduction to quantile residuals and the DHARMa plots
 - Exercise with three simulated data sets: seed germination, insects and bumblebees; bonus: owl data
 
-## Material
+## Slides
 
-[Files on GitHub](https://github.com/DHARMa-project/teaching/tree/main/workshops/2026-yomos-sylt/material): slides (`presentation.qmd`), tutorial (`tutorial.qmd`) and exercise with solution (`exercise/`).
+<iframe class="slides-frame" src="material/presentation.html" title="Slides" allowfullscreen></iframe>
+
+[Open the slides in full screen](material/presentation.qmd){target="_blank"}
+
+Same content as a page: [tutorial](material/tutorial.qmd)
+
+## Exercise
+
+- [Exercise](material/exercise/DHARMa_exercise.qmd)
+- [Solution](material/exercise/DHARMa_exercise_solution.qmd)
+- Data: [Germination.csv](material/exercise/Germination.csv), [Insects.csv](material/exercise/Insects.csv), [Bumblebees.csv](material/exercise/Bumblebees.csv). Save them in the folder in which you run the code.
+
+## Files
+
+[Source files on GitHub](https://github.com/DHARMa-project/teaching/tree/main/workshops/2026-yomos-sylt/material)

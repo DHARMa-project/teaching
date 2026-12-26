@@ -10,7 +10,7 @@ toc: false
 ---
 
 ::: {.callout-note}
-This is the material as used in the workshop, without its images. It was written for an earlier version of DHARMa, so results can differ from the current version, for example because the default simulations for mixed models have changed. For current material see the [ISEC 2027 workshop](../2027-isec-merida/index.qmd).
+This is the material as used in the workshop, rendered with DHARMa 0.4.7, the version at that time. Results can differ from the current version, for example because the default simulations for mixed models have changed. Some images were replaced by our own drawings. For current material see the [ISEC 2027 workshop](../2027-isec-merida/index.qmd).
 :::
 
 ## Content
@@ -18,8 +18,24 @@ This is the material as used in the workshop, without its images. It was written
 1. Linear models and linear mixed models: assumptions, missing terms, heteroscedasticity, spatial autocorrelation, random intercepts and slopes
 2. GLMs and GLMMs: Poisson, Bernoulli and binomial models, dispersion problems, zero-inflation, conditional and unconditional simulations
 
-## Material
+## Slides 1: linear (mixed) models
 
-[Files on GitHub](https://github.com/DHARMa-project/teaching/tree/main/workshops/2025-ufrj-rio/material): slides (`*_slides.qmd`) and tutorials (`*_tutorial.qmd`).
+<iframe class="slides-frame" src="material/1_lms_lmms_slides.html" title="Slides 1" allowfullscreen></iframe>
 
-The examples use the file `RIKZ.txt` from the [data sets of Zuur et al.](https://www.highstat.com/Books/Book2/ZuurDataMixedModelling.zip), which is not included here. Save it in a folder `data` next to the documents. The spatial model that the first document loads from `modxy.correct.Rdata` can be fitted with the code above that line.
+[Open the slides in full screen](material/1_lms_lmms_slides.qmd){target="_blank"}
+
+Same content as a page with code: [tutorial 1](material/1_lms_lmms_tutorial.qmd)
+
+## Slides 2: generalized linear (mixed) models
+
+<iframe class="slides-frame" src="material/2_glms_glmms_slides.html" title="Slides 2" allowfullscreen></iframe>
+
+[Open the slides in full screen](material/2_glms_glmms_slides.qmd){target="_blank"}
+
+Same content as a page with code: [tutorial 2](material/2_glms_glmms_tutorial.qmd)
+
+## Files
+
+[Source files on GitHub](https://github.com/DHARMa-project/teaching/tree/main/workshops/2025-ufrj-rio/material)
+
+The examples use the file `RIKZ.txt` from the [data sets of Zuur et al.](https://www.highstat.com/Books/Book2/ZuurDataMixedModelling.zip), which is not included here. To run the code, save it in a folder `data` next to the documents. The spatial model that the first document loads from `modxy.correct.Rdata` can be fitted with the code above that line.

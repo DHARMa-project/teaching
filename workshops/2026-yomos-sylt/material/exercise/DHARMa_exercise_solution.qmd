@@ -1,6 +1,9 @@
 ---
 title: "DHARMa Exercise YoMos2026"
 format: html
+execute:
+  warning: false
+  message: false
 editor: visual
 ---
 

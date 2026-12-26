@@ -10,7 +10,7 @@ Remember to use the presentation slides for help. You can also have a look at th
 
 ## Install the latest version of DHARMa (0.5.0) and load the necessary libraries
 
-```{r}
+```{r, eval=F}
 install.packages('DHARMa', repos = c('https://florianhartig.r-universe.dev', 'https://cloud.r-project.org')) 
 ```
 

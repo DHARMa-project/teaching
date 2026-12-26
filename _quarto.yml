@@ -2,7 +2,6 @@ project:
   type: website
   render:
     - "*.qmd"
-    - "!**/material/"
 
 website:
   title: "DHARMa teaching"
@@ -65,16 +64,40 @@ website:
         - text: "← All workshops"
           href: workshops/index.qmd
         - text: "---"
-        - section: "Earlier workshops"
+        - section: "Odense 2026 (NSO-GfÖ)"
           contents:
-            - text: "Odense 2026 (NSO-GfÖ)"
+            - text: "Overview and slides"
               href: workshops/2026-gfoe-odense/index.qmd
-            - text: "Sylt 2026 (YoMos)"
+            - text: "Exercise"
+              href: workshops/2026-gfoe-odense/material/exercise/DHARMa_exercise.qmd
+            - text: "Solution"
+              href: workshops/2026-gfoe-odense/material/exercise/DHARMa_exercise_solution.qmd
+        - section: "Sylt 2026 (YoMos)"
+          contents:
+            - text: "Overview and slides"
               href: workshops/2026-yomos-sylt/index.qmd
-            - text: "Giessen 2025 (JLU)"
+            - text: "Tutorial"
+              href: workshops/2026-yomos-sylt/material/tutorial.qmd
+            - text: "Exercise"
+              href: workshops/2026-yomos-sylt/material/exercise/DHARMa_exercise.qmd
+            - text: "Solution"
+              href: workshops/2026-yomos-sylt/material/exercise/DHARMa_exercise_solution.qmd
+        - section: "Giessen 2025 (JLU)"
+          contents:
+            - text: "Overview and slides"
               href: workshops/2025-jlu-giessen/index.qmd
-            - text: "Rio de Janeiro 2025 (UFRJ)"
+            - text: "Tutorial 1: LMs and LMMs"
+              href: workshops/2025-jlu-giessen/material/1_lms_lmms_tutorial.qmd
+            - text: "Tutorial 2: GLMs and GLMMs"
+              href: workshops/2025-jlu-giessen/material/2_glms_glmms_tutorial.qmd
+        - section: "Rio de Janeiro 2025 (UFRJ)"
+          contents:
+            - text: "Overview and slides"
               href: workshops/2025-ufrj-rio/index.qmd
+            - text: "Tutorial 1: LMs and LMMs"
+              href: workshops/2025-ufrj-rio/material/1_lms_lmms_tutorial.qmd
+            - text: "Tutorial 2: GLMs and GLMMs"
+              href: workshops/2025-ufrj-rio/material/2_glms_glmms_tutorial.qmd
 
 format:
   html:

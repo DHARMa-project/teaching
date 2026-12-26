@@ -1,5 +1,7 @@
 ---
 title: "GLMs and GLMMs"
+title-slide-attributes:
+    data-background-gradient: "linear-gradient(to bottom right, #d3e9f5, #e6e0f3)"
 author:
   - name: Melina de Souza Leite
     id: Post Doc
@@ -1297,7 +1299,7 @@ Unconditional residuals tendo to show **underdispersion** problem, but this is m
 
 # 
 
-
+![](../../../images/coffee.svg){fig-align="center" fig-alt="Coffee break"}
 
 ## Good references
 

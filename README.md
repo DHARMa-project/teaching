@@ -4,7 +4,10 @@ Workshops and lectures on residual diagnostics for generalized linear (mixed) mo
 
 - `workshops/`: one folder per workshop with program, slides and exercises
 - `lectures/`: talks and lectures
+- `images/`: drawings used in the slides
 
 The website is built with [Quarto](https://quarto.org). To build it locally, install the R packages listed in `.github/workflows/website.yml` and run `quarto preview`. Rendered files are not committed.
+
+The older workshops and lectures are not run again: their results are stored in `_freeze/`, calculated with the DHARMa version of their time (2025: 0.4.7, 2026: 0.5.0). To update one of them, also if only the text changes, install the packages it uses and run `quarto render` on this file. The workshops of 2025 also need the data described on their pages.
 
 License: texts and slides [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), code MIT, see [LICENSE.md](LICENSE.md).

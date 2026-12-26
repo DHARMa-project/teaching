@@ -1,6 +1,7 @@
 ---
 title: "Detecting dispersion problems in GLMMs"
 title-slide-attributes:
+    data-background-gradient: "linear-gradient(to bottom right, #d3e9f5, #e6e0f3)"
     data-notes: Hello everyone, thanks for coming, here I'll talk about a problem that many of you might have faced but maybe didn't know much about it, which is detecting dispersion problems in generalized linear models and the mixed-effects models.
 author:
   - name: Melina de Souza Leite & Florian Hartig
@@ -18,7 +19,6 @@ format:
     width: 1280 #16:9 hd
     height: 720
     theme:  [default, style_melina.scss]
-    embed-resources: true
     #slide-number: true
 ---
 
@@ -57,14 +57,14 @@ source("simulations_problems.R")
 :::
 
 ::: {.column width="30%"}
-
+![](../../../images/model-question.svg){fig-align="left" width="400" fig-alt="Laptop with a model formula"}
 :::
 :::::
 
 ::::: columns
 ::: {.column width="40%"}
 
-
+![](../../../images/figure-question.svg){fig-align="right" width="300" fig-alt="Figure with a question mark"}
 
 :::
 
@@ -119,7 +119,7 @@ The question I start my presenteation is: can you trust your model?
 :::
 
 ::: {.column width="50%"}
-
+![](../../../images/gfoe_plot_overdispersion_IC.png){fig-align="center" width="400" fig-alt="Simulated data: overdispersion and confidence intervals"}
 
 :::
 :::::
@@ -152,11 +152,11 @@ Here I'm showing a very common problem of a count data, for example the abundanc
 So, the goal of this presentation is to ...  
 :::
 
-## 
+## {background-gradient="linear-gradient(to bottom right, #d3e9f5, #e6e0f3)"}
 
 \
 
-
+![](../../../images/wheel.svg){fig-align="center" width="50" fig-alt="Wheel with eight spokes"}
 
 \
 
@@ -263,7 +263,7 @@ testDispersion(overResWrong, plot=F) -> val
 ::: {.column width="50%"}
 Solution 
 ```{r, echo=T, eval=F}
-#| code-line-numbers: 2
+#| code-line-numbers: "2"
 m <- glmmTMB(Abundance ~ Environment + (1|group),
         family = nbinom2(), data = data)
 res <- simulateResiduals(m)
@@ -373,7 +373,7 @@ testDispersion(heteroResWrong, plot=F) -> val
 ::: {.column width="50%"}
 Solution 
 ```{r, echo=T, eval=F}
-#| code-line-numbers: 2-3,5-6
+#| code-line-numbers: "2-3,5-6"
 m <- glmmTMB(Abundance ~ Environment + (1|group),
         dispformula = ~ Environment, # dispersion formula
         family = nbinom2(), data = data) # negative binomial
@@ -477,7 +477,7 @@ testZeroInflation(zeroResWrong, plot=F) -> val
 ::: {.column width="50%"}
 Solution 
 ```{r, echo=T, eval=F}
-#| code-line-numbers: 2-3,6
+#| code-line-numbers: "2-3,6"
 m <- glmmTMB(Abundance ~ Environment + (1|group),
         ziformula = ~ 1,  # zero-inflation formula
         family = poisson(), data = data) 
@@ -509,21 +509,21 @@ no pattern, no sing of zero inflation anymore!
 
 <p style="text-align: center;"> **"Real" overdispersion:** </p>
 
-
+![](../../../images/gfoe_plot_overdispersion.png){fig-align="center" width="300" fig-alt="Simulated data: overdispersion"}
 
 <p style="text-align: center;"> Abundances vary more that expected by the model, in general. </p>
 :::
 
 ::: {.column width="33%"}
 <p style="text-align: center;"> **Heteroscedasticity:** </p>
-
+![](../../../images/gfoe_plot_heteroscedasticity.png){fig-align="center" width="300" fig-alt="Simulated data: heteroscedasticity"}
 
 <p style="text-align: center;"> Abundances variation increases with the environmental gradient. </p>
 :::
 
 ::: {.column width="34%"}
 <p style="text-align: center;"> **Zero-inflation:** </p>
-
+![](../../../images/gfoe_plot_zeroinflation.png){fig-align="center" width="300" fig-alt="Simulated data: zeroinflation"}
 
 <p style="text-align: center;"> More zero abundances than expected by the model. </p>
 :::
@@ -609,7 +609,7 @@ Comming soon:
 <p style="text-align: center;">Leite et al. *in prep.* **Dispersion tests in GLMMs: a methods comparison and practical guide.** </p>
 
 
-## 
+## {background-gradient="linear-gradient(to bottom right, #d3e9f5, #e6e0f3)"}
 
 \
 

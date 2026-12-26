@@ -1,6 +1,8 @@
 ---
 title: "The wonderful world of <br> mixed-effects models:" 
 subtitle: "model diagnostics and validation with `DHARMa`"
+title-slide-attributes:
+    data-background-gradient: "linear-gradient(to bottom right, #d3e9f5, #e6e0f3)"
 author:
   - name: Melina de Souza Leite
     id: Post Doc
@@ -69,7 +71,7 @@ Scholar](https://scholar.google.com.br/citations?user=LAQCSXkAAAAJ&hl=pt-BR) /
 
 \
 
-
+![](../../../images/workshop-approach.svg){fig-align="right" fig-alt="Workshop approach: model, diagnostics, interpretation"}
 
 ## Not part of the workshop
 
@@ -316,7 +318,20 @@ This assumption is also called **homogeneity of variances** or
 -   **Influential point**: oultier + leverage = strongly influence the model
     fit.
 
-
+```{r, echo=F, fig.width=12, fig.height=3.2, out.width="100%"}
+set.seed(1)
+x0 <- runif(20, 12, 24)
+y0 <- 4 + 0.6 * x0 + rnorm(20)
+extra <- list("Fine" = NULL, "High leverage, low residual" = c(35, 25),
+              "Low leverage, high residual" = c(18, 23), "High leverage, high residual" = c(35, 10))
+par(mfrow = c(1, 4), mar = c(4, 4, 2, 1))
+for (i in names(extra)) {
+  x1 <- c(x0, extra[[i]][1]); y1 <- c(y0, extra[[i]][2])
+  plot(x1, y1, xlim = c(10, 36), ylim = c(8, 26), xlab = "x", ylab = "y", main = i,
+       col = rep(c("black", "red"), c(20, 1))[seq_along(x1)], pch = 16)
+  abline(lm(y1 ~ x1), col = "blue")
+}
+```
 
 ::: aside
 To exclude or not outliers and/or influential points must have a reason. And be
@@ -646,7 +661,7 @@ temp <- nlm_distancegradient(ncol = 100, nrow = 100, origin = c(1,10,1,10), resc
 
 # extract the temperature values at 100 random points
 dat <- data.frame(x = runif(100,0,100), y = runif(100,0,100))
-dat$temperature <- raster::extract(temp, dat)
+dat$temperature <- terra::extract(temp, dat)[, 2]
 
 # simulate tree height
 dat$height <- 20 + 35 * dat$temperature + rnorm(100)
@@ -717,7 +732,7 @@ autocorrelated. Why?
 > the order that makes life and universe possible, and includes duties, rights,
 > laws, conduct, virtues and ‘right way of living’.
 
-
+![](../../../images/wheel.svg){fig-align="center" width="150" fig-alt="Wheel with eight spokes"}
 
 ::: {style="color: red"}
 So, a package that tests whether your model is in harmony with your data! :)
@@ -867,11 +882,11 @@ Example:
 
 ::::: columns
 ::: {.column width="50%"}
-
+![](../../../images/nested-design.svg){fig-align="center" width="300" fig-alt="Nested sampling design"}
 :::
 
 ::: {.column width="50%"}
- 
+![](../../../images/repeated-measures.svg){width="300" fig-alt="Repeated measures of the same subjects"}
 :::
 :::::
 
@@ -1081,7 +1096,7 @@ plotResiduals(res, form=as.factor(beach$Beach))
 
 # 
 
-
+![](../../../images/random-intercepts.svg){fig-align="center" fig-alt="Regression lines with random intercepts"}
 
 
 ## LMM: random intercept model

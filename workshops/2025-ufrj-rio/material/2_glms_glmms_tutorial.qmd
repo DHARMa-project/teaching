@@ -12,8 +12,6 @@ author:
 format:
    html:
     toc: true
-    theme: [default]
-    embed-resources: true
 editor: 
   markdown: 
     wrap: 80
@@ -1109,7 +1107,7 @@ Unconditional residuals tendo to show **underdispersion** problem, but this is m
 
 # 
 
-
+![](../../../images/coffee.svg){fig-align="center" fig-alt="Coffee break"}
 
 ## Good references
 

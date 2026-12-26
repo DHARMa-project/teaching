@@ -2,9 +2,11 @@
 title: "DHARMa Exercise GfÖ-NSO 2026"
 format:
   html:
-    embed-resources: true
     toc: true
     toc-depth: 2
+execute:
+  warning: false
+  message: false
 editor: visual
 ---
 
