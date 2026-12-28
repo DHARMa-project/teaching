@@ -32,7 +32,6 @@ theme_set(theme_cowplot() + theme(panel.background = element_rect(color="black")
 ```
 
 
-# 
 ::: {.fragment}
 regression model?
 :::
@@ -228,7 +227,7 @@ Checking GLMMs is not as easy!
 - we expect a **uniform** distribution of residuals if the model is correct
 
 ::: aside
-Btw: In Hinduism, dharma signifies behaviours that are considered to be in accord with the order that makes life and universe possible, and includes duties, rights, laws, conduct, virtues and ‘right way of living’.
+Btw: In Hinduism, dharma signifies behaviours that are considered to be in accord with the order that makes life and universe possible, and includes duties, rights, laws, conduct, virtues and ‘right way of living’ (from [Wikipedia](https://en.wikipedia.org/wiki/Dharma), CC BY-SA 4.0).
 <br> 
 <br> 
 So: a package that tests whether your model is in harmony with your data!

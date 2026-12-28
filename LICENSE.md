@@ -4,6 +4,8 @@
 
 **Code** (R code in the documents, scripts and website configuration): MIT License, see below.
 
+Quotations and examples from other sources, marked as such, are not covered by these licenses and remain under the terms of their authors.
+
 The folder `_extensions/` contains software of other authors with their own license.
 
 ## MIT License

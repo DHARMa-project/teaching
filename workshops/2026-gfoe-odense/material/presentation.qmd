@@ -328,7 +328,7 @@ GLMMs!]{style="color: blue; font-size: 100px; display: block; text-align: center
 :::: fragment
 *Btw: In Hinduism, dharma signifies behaviors that are considered to be in
 accord with the order that makes life and universe possible, and includes
-duties, rights, laws, conduct, virtues and ‘right way of living’.* <br> <br>
+duties, rights, laws, conduct, virtues and ‘right way of living’* (from [Wikipedia](https://en.wikipedia.org/wiki/Dharma), CC BY-SA 4.0). <br> <br>
 *So: a package that tests whether your model is in harmony with your data!*
 
 ::: {.absolute bottom="0" right="2" width="80"}

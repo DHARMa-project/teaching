@@ -1417,7 +1417,8 @@ Random effects:
 > to the **levels** used in the study, while when modeling as **random-effect**
 > conclusions apply to the **population** of levels from where the studied
 > levels were randomly sampled.” ([Oberpriller et al.,
-> 2022](https://onlinelibrary.wiley.com/doi/10.1002/ece3.9062))
+> 2022](https://onlinelibrary.wiley.com/doi/10.1002/ece3.9062); wording of the
+> [preprint](https://www.biorxiv.org/content/10.1101/2021.05.03.442487v3))
 
 ::: notes
 Don't forget, it applies only to categorical variables! What other examples can

@@ -188,6 +188,7 @@ AIC(fit4, fit5, fit6)
 
 - Visits in the same night are not independent replicates of the treatment: the model needs a random effect for the night, here nest x treatment, in both parts of the model
 - The grouped dispersion test of `fit4` is not significant, but its residuals differ between the nights, and those of `fit5` and `fit6`, which fit these differences, do not: one non-significant test does not mean that nothing is missing
+- The large p-values of `fit5` and `fit6` are only weak evidence for these models: their random effects were fitted to the same data, which makes these tests conservative
 - `fit6` has the lowest AIC. The effect on the zeros is larger there, but its standard error more than doubles, so that the evidence is weaker
 - The random effects have to follow from the design of the study. A residual test does not replace this. In your own analysis, include them from the start (session 2)
 :::

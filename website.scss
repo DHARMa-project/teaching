@@ -109,14 +109,16 @@ div.sourceCode { border: 1px solid $dharma-border; border-radius: .375rem; }
 }
 
 .nav-footer { border-top: 1px solid $dharma-border; }
-a:focus-visible, button:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+a:focus-visible, button:focus-visible, .aa-Form:focus-within { outline: 2px solid $primary; outline-offset: 2px; }
 
-// Long code lines are wrapped
-pre > code.sourceCode { white-space: pre-wrap; overflow-wrap: anywhere; }
+// Long code lines, links and formulas do not make the page wider than a phone
+main { overflow-wrap: anywhere; }
+code, pre > code.sourceCode { white-space: pre-wrap; }
+p:has(> math[display="block"]) { overflow-x: auto; }
 
 // Position (breadcrumb) as a line of its own
 .quarto-page-breadcrumbs { margin-bottom: .75rem; font-size: .95rem; }
-.quarto-page-breadcrumbs .breadcrumb-item:last-child { color: $dharma-text; font-weight: 600; }
+.quarto-page-breadcrumbs .breadcrumb-item:last-child a { color: $dharma-text !important; font-weight: 600; }
 
 // Exercises stand out from the text
 section[id^="exercise"].level2 > h2 {
