@@ -1,11 +1,37 @@
 /*-- scss:defaults --*/
-$primary: #1f5a7a;
-$link-color: #1f5a7a;
-$presentation-heading-color: #1f5a7a;
+// Colours and fonts of the DHARMa package website (pkgdown, Bootstrap 5), for the pages and the
+// ISEC slides. Rules for the pages are in website.scss.
+// System fonts only. Blue is one step darker than on the package website for contrast (WCAG AA).
+$dharma-text: #212529;
+$dharma-grey: #f8f9fa;    // navbar
+$dharma-band: #e9ecef;    // confidence band: marks the current position
+$dharma-line: #d0314d;    // quantile line: marks the current position
+$dharma-border: #dee2e6;
 
-/*-- scss:rules --*/
-.slides-frame {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border: 1px solid #ccc;
-}
+$primary: #0b5ed7;
+$link-color: $primary;
+$font-family-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif;
+$font-family-monospace: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+// pages
+$body-color: $dharma-text;
+$h1-font-size: 2rem;
+$h2-font-size: 1.5rem;
+$h3-font-size: 1.25rem;
+$navbar-bg: $dharma-grey;
+$navbar-fg: #495057;
+$navbar-hl: $dharma-text;
+$navbar-brand: #000;
+$sidebar-bg: #fff;
+$sidebar-fg: $dharma-text;
+$sidebar-hl: $dharma-text;
+$footer-fg: #495057;
+$toc-color: $dharma-text;
+$toc-font-size: .925rem;
+$code-color: $dharma-text;
+$code-bg: #f1f3f5;
+$code-block-bg: #f1f3f5;
+
+// slides
+$presentation-heading-color: $dharma-text;
+$presentation-font-size-root: 38px;   // system fonts are wider than the Quarto default (40px)

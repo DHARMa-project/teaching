@@ -1,27 +1,56 @@
 ---
 title: "Teaching material for the DHARMa package"
 toc: false
+page-navigation: false
 listing:
-  id: upcoming
-  contents: workshops/2027-isec-merida/index.qmd
-  type: default
-  fields: [date, title, description]
-  sort-ui: false
-  filter-ui: false
+  - id: upcoming
+    contents: workshops/2027-isec-merida/index.qmd
+    type: default
+    fields: [title, description]
+    sort-ui: false
+    filter-ui: false
+  - id: earlier
+    contents:
+      - "workshops/*/index.qmd"
+      - "lectures/*/index.qmd"
+      - "!workshops/2027-isec-merida/index.qmd"
+    sort: "date desc"
+    type: table
+    fields: [date, description, title]
+    field-links: [description]
+    field-display-names:
+      date: "Year"
+      description: "Event"
+    date-format: "YYYY"
+    sort-ui: false
+    filter-ui: false
 ---
 
 [DHARMa](https://github.com/florianhartig/DHARMa) is an R package for residual diagnostics of generalized linear (mixed) models. It simulates from the fitted model to calculate residuals that can be read like those of a linear model.
 
 This website collects the slides, exercises and solutions of our workshops and lectures.
 
+::: {.column-margin .home-links}
+## Material {.unlisted}
+
+- [All workshops](workshops/index.qmd)
+- [Lectures and talks](lectures/index.qmd)
+
+## Package {.unlisted}
+
+- [DHARMa website](https://florianhartig.github.io/DHARMa/)
+- [Introduction to DHARMa](https://florianhartig.r-universe.dev/articles/DHARMa/DHARMa.html) (vignette)
+- [Questions about the package](https://github.com/florianhartig/DHARMa/issues)
+:::
+
+![Scaled residuals against predictions, two models fitted to simulated data. Lines: 0.25, 0.5 and 0.75 quantiles](images/residual-plots.svg){fig-alt="Two residual plots in the style of DHARMa. Left, correct model: the three quantile lines are nearly horizontal. Right, missing quadratic effect: the three lines are curved."}
+
 ## Next workshop
 
 ::: {#upcoming}
 :::
 
-## More
+## Earlier workshops and lectures
 
-- [All workshops](workshops/index.qmd)
-- [Lectures and talks](lectures/index.qmd)
-- [Introduction to DHARMa](https://florianhartig.r-universe.dev/articles/DHARMa/DHARMa.html) (package vignette)
-- Questions about the package: [DHARMa issues](https://github.com/florianhartig/DHARMa/issues)
+::: {#earlier}
+:::

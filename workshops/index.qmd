@@ -2,11 +2,15 @@
 title: "Workshops"
 toc: false
 sidebar: false
+body-classes: workshops   # marks the entry in the navbar
+page-navigation: false
+page-layout: full
 listing:
   contents: "*/index.qmd"
   sort: "date desc"
   type: table
-  fields: [date, title, description, author]
+  fields: [date, description, title, author]
+  field-links: [description]
   date-format: "YYYY"
   field-display-names:
     date: "Year"

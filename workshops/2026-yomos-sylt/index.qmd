@@ -6,7 +6,6 @@ author:
     url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/cosmina-werneke
 date: 2026-01-01   # only the year is shown
 date-format: "YYYY"
-toc: false
 ---
 
 ::: {.callout-note}

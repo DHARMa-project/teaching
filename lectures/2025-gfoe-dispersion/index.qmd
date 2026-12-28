@@ -8,7 +8,6 @@ author:
     url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/prof-dr-florian-hartig
 date: 2025-01-01   # only the year is shown
 date-format: "YYYY"
-toc: false
 language:
   title-block-author-plural: "Speakers"
 ---

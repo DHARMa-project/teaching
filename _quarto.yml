@@ -7,7 +7,12 @@ website:
   title: "DHARMa teaching"
   site-url: https://dharma-project.github.io/teaching
   repo-url: https://github.com/DHARMa-project/teaching
+  search:
+    location: navbar
+    type: textbox
   navbar:
+    background: light
+    foreground: dark
     left:
       - text: Workshops
         menu:
@@ -28,83 +33,117 @@ website:
         href: lectures/index.qmd
     right:
       - text: DHARMa package
-        href: https://github.com/florianhartig/DHARMa
+        href: https://florianhartig.github.io/DHARMa/
       - icon: github
         href: https://github.com/DHARMa-project/teaching
         aria-label: GitHub repository
   page-navigation: true
-  page-footer: "Texts and slides: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), code: MIT ([license](https://github.com/DHARMa-project/teaching/blob/main/LICENSE.md))"
+  page-footer:
+    left: "Texts and slides: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), code: MIT ([license](https://github.com/DHARMa-project/teaching/blob/main/LICENSE.md))"
+    right: "[Legal notice / Privacy](https://florianhartig.github.io/impressum/)"
+
+  # One sidebar per workshop. The nesting (Workshops > workshop > page) also gives the breadcrumb.
   sidebar:
-    - id: isec2027
+    - id: merida2027
       contents:
-        - text: "← All workshops"
+        - section: "Workshops"
           href: workshops/index.qmd
-        - text: "---"
-        - section: "ISEC 2027, Mérida"
           contents:
-            - text: "Overview and program"
+            - section: "Mérida 2027 (ISEC)"
               href: workshops/2027-isec-merida/index.qmd
-            - text: "Session 1: Quantile residuals"
-              href: workshops/2027-isec-merida/01-quantile-residuals.qmd
-            - text: "Session 2: LMs and LMMs"
-              href: workshops/2027-isec-merida/02-lm-lmm.qmd
-            - text: "Session 3: GLMs and GLMMs"
-              href: workshops/2027-isec-merida/03-glm-glmm.qmd
-            - text: "Session 4: Correlation and Bayes"
-              href: workshops/2027-isec-merida/04-advanced-topics.qmd
+              contents:
+                - text: "Overview and program"
+                  href: workshops/2027-isec-merida/index.qmd
+                - text: "Session 1: Quantile residuals"
+                  href: workshops/2027-isec-merida/01-quantile-residuals.qmd
+                - text: "Session 2: LMs and LMMs"
+                  href: workshops/2027-isec-merida/02-lm-lmm.qmd
+                - text: "Session 3: GLMs and GLMMs"
+                  href: workshops/2027-isec-merida/03-glm-glmm.qmd
+                - text: "Session 4: Correlation and Bayes"
+                  href: workshops/2027-isec-merida/04-advanced-topics.qmd
+    - id: odense2026
+      contents:
+        - section: "Workshops"
+          href: workshops/index.qmd
+          contents:
+            - section: "Odense 2026 (NSO-GfÖ)"
+              href: workshops/2026-gfoe-odense/index.qmd
+              contents:
+                - text: "Overview and slides"
+                  href: workshops/2026-gfoe-odense/index.qmd
+                - text: "Exercise"
+                  href: workshops/2026-gfoe-odense/material/exercise/DHARMa_exercise.qmd
+                - text: "Solution"
+                  href: workshops/2026-gfoe-odense/material/exercise/DHARMa_exercise_solution.qmd
+    - id: sylt2026
+      contents:
+        - section: "Workshops"
+          href: workshops/index.qmd
+          contents:
+            - section: "Sylt 2026 (YoMos)"
+              href: workshops/2026-yomos-sylt/index.qmd
+              contents:
+                - text: "Overview and slides"
+                  href: workshops/2026-yomos-sylt/index.qmd
+                - text: "Tutorial"
+                  href: workshops/2026-yomos-sylt/material/tutorial.qmd
+                - text: "Exercise"
+                  href: workshops/2026-yomos-sylt/material/exercise/DHARMa_exercise.qmd
+                - text: "Solution"
+                  href: workshops/2026-yomos-sylt/material/exercise/DHARMa_exercise_solution.qmd
+    - id: giessen2025
+      contents:
+        - section: "Workshops"
+          href: workshops/index.qmd
+          contents:
+            - section: "Giessen 2025 (JLU)"
+              href: workshops/2025-jlu-giessen/index.qmd
+              contents:
+                - text: "Overview and slides"
+                  href: workshops/2025-jlu-giessen/index.qmd
+                - text: "Tutorial 1: LMs and LMMs"
+                  href: workshops/2025-jlu-giessen/material/1_lms_lmms_tutorial.qmd
+                - text: "Tutorial 2: GLMs and GLMMs"
+                  href: workshops/2025-jlu-giessen/material/2_glms_glmms_tutorial.qmd
+    - id: rio2025
+      contents:
+        - section: "Workshops"
+          href: workshops/index.qmd
+          contents:
+            - section: "Rio de Janeiro 2025 (UFRJ)"
+              href: workshops/2025-ufrj-rio/index.qmd
+              contents:
+                - text: "Overview and slides"
+                  href: workshops/2025-ufrj-rio/index.qmd
+                - text: "Tutorial 1: LMs and LMMs"
+                  href: workshops/2025-ufrj-rio/material/1_lms_lmms_tutorial.qmd
+                - text: "Tutorial 2: GLMs and GLMMs"
+                  href: workshops/2025-ufrj-rio/material/2_glms_glmms_tutorial.qmd
     - id: lectures
       contents:
-        - text: "← All lectures"
+        - section: "Lectures"
           href: lectures/index.qmd
-        - text: "---"
-        - text: "Dispersion problems (GfÖ 2025)"
-          href: lectures/2025-gfoe-dispersion/index.qmd
-    - id: earlier
-      contents:
-        - text: "← All workshops"
-          href: workshops/index.qmd
-        - text: "---"
-        - section: "Odense 2026 (NSO-GfÖ)"
           contents:
-            - text: "Overview and slides"
-              href: workshops/2026-gfoe-odense/index.qmd
-            - text: "Exercise"
-              href: workshops/2026-gfoe-odense/material/exercise/DHARMa_exercise.qmd
-            - text: "Solution"
-              href: workshops/2026-gfoe-odense/material/exercise/DHARMa_exercise_solution.qmd
-        - section: "Sylt 2026 (YoMos)"
-          contents:
-            - text: "Overview and slides"
-              href: workshops/2026-yomos-sylt/index.qmd
-            - text: "Tutorial"
-              href: workshops/2026-yomos-sylt/material/tutorial.qmd
-            - text: "Exercise"
-              href: workshops/2026-yomos-sylt/material/exercise/DHARMa_exercise.qmd
-            - text: "Solution"
-              href: workshops/2026-yomos-sylt/material/exercise/DHARMa_exercise_solution.qmd
-        - section: "Giessen 2025 (JLU)"
-          contents:
-            - text: "Overview and slides"
-              href: workshops/2025-jlu-giessen/index.qmd
-            - text: "Tutorial 1: LMs and LMMs"
-              href: workshops/2025-jlu-giessen/material/1_lms_lmms_tutorial.qmd
-            - text: "Tutorial 2: GLMs and GLMMs"
-              href: workshops/2025-jlu-giessen/material/2_glms_glmms_tutorial.qmd
-        - section: "Rio de Janeiro 2025 (UFRJ)"
-          contents:
-            - text: "Overview and slides"
-              href: workshops/2025-ufrj-rio/index.qmd
-            - text: "Tutorial 1: LMs and LMMs"
-              href: workshops/2025-ufrj-rio/material/1_lms_lmms_tutorial.qmd
-            - text: "Tutorial 2: GLMs and GLMMs"
-              href: workshops/2025-ufrj-rio/material/2_glms_glmms_tutorial.qmd
+            - text: "Dispersion problems (GfÖ 2025)"
+              href: lectures/2025-gfoe-dispersion/index.qmd
 
 format:
   html:
-    theme: [cosmo, theme.scss]
+    theme: [default, theme.scss, website.scss]
     toc: true
+    code-overflow: wrap
+    grid:
+      sidebar-width: 265px
+      body-width: 860px
+      margin-width: 200px
+      gutter-width: 1.5rem
+
+# formulas without loading MathJax and its fonts from an external server
+html-math-method: mathml
 
 language:
   title-block-author-single: "Instructor"
   title-block-author-plural: "Instructors"
   title-block-published: "Date"
+  search-text-placeholder: "Search for"
