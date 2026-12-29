@@ -1,6 +1,7 @@
 ---
 title: "Teaching material for the DHARMa package"
 toc: false
+image: images/logo.png
 page-navigation: false
 listing:
   - id: upcoming

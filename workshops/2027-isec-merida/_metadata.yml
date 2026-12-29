@@ -1,0 +1,5 @@
+# DHARMa logo on the title slides
+title-slide-attributes:
+  data-background-image: ../../images/logo.svg
+  data-background-size: auto 22%
+  data-background-position: 50% 92%
