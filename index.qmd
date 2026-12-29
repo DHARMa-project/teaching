@@ -26,9 +26,11 @@ listing:
     filter-ui: false
 ---
 
-[DHARMa](https://github.com/florianhartig/DHARMa) is an R package for residual diagnostics of generalized linear (mixed) models. It simulates from the fitted model to calculate residuals that can be read like those of a linear model.
+::: {}
+![](images/logo.svg){.home-logo fig-alt="DHARMa logo"} [DHARMa](https://github.com/florianhartig/DHARMa) is an R package for residual diagnostics of generalized linear (mixed) models. It simulates from the fitted model to calculate residuals that can be read like those of a linear model.
 
 This website collects the slides, exercises and solutions of our workshops and lectures.
+:::
 
 ::: {.column-margin .home-links}
 ## Material {.unlisted}

@@ -7,10 +7,13 @@ website:
   title: "DHARMa teaching"
   site-url: https://dharma-project.github.io/teaching
   repo-url: https://github.com/DHARMa-project/teaching
+  favicon: images/logo.svg   # copy of DHARMa/data-raw/logo.svg in florianhartig/DHARMa
   search:
     location: navbar
     type: textbox
   navbar:
+    logo: images/logo.svg
+    logo-alt: "DHARMa logo"
     background: light
     foreground: dark
     left:

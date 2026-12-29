@@ -65,7 +65,8 @@
   }
 }
 
-// Navbar: area of the current page
+// Navbar: logo, area of the current page
+.navbar .navbar-logo { max-height: 32px; }
 .navbar .nav-link { border-radius: .375rem; }
 .navbar .nav-link.active,
 body.workshops #nav-menu-workshops,
@@ -87,6 +88,11 @@ div.sourceCode { border: 1px solid $dharma-border; border-radius: .375rem; }
 .quarto-listing-table { border-top: 0; }
 
 // Start page
+.home-logo { float: right; height: 139px; margin: 0 0 1rem 1.5rem; }   // height as in the README of the package
+@include media-breakpoint-down(sm) {
+  .home-logo { height: 90px; }
+  .navbar-title { font-size: 1.05rem; }   // name next to the logo in full on a phone
+}
 .home-links {
   h2 { margin: 0 0 .25rem; font-size: 1.1rem; color: $dharma-text; opacity: 1; }
   ul { padding: 0; list-style: none; }
