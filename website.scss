@@ -88,7 +88,6 @@ div.sourceCode { border: 1px solid $dharma-border; border-radius: .375rem; }
 .quarto-listing-table { border-top: 0; }
 
 // Start page
-.home-logo { height: 139px; margin-top: 1rem; }   // height as in the README of the package
 @include media-breakpoint-down(sm) {
   .navbar-title { font-size: 1.05rem; }   // name next to the logo in full on a phone
 }
