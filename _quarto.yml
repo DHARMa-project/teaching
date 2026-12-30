@@ -58,8 +58,6 @@ website:
             - section: "Mérida 2027 (ISEC)"
               href: workshops/2027-isec-merida/index.qmd
               contents:
-                - text: "Overview and program"
-                  href: workshops/2027-isec-merida/index.qmd
                 - text: "Session 1: Quantile residuals"
                   href: workshops/2027-isec-merida/01-quantile-residuals.qmd
                 - text: "Session 2: LMs and LMMs"
@@ -76,8 +74,6 @@ website:
             - section: "Odense 2026 (NSO-GfÖ)"
               href: workshops/2026-gfoe-odense/index.qmd
               contents:
-                - text: "Overview and slides"
-                  href: workshops/2026-gfoe-odense/index.qmd
                 - text: "Exercise"
                   href: workshops/2026-gfoe-odense/material/exercise/DHARMa_exercise.qmd
                 - text: "Solution"
@@ -90,8 +86,6 @@ website:
             - section: "Sylt 2026 (YoMos)"
               href: workshops/2026-yomos-sylt/index.qmd
               contents:
-                - text: "Overview and slides"
-                  href: workshops/2026-yomos-sylt/index.qmd
                 - text: "Tutorial"
                   href: workshops/2026-yomos-sylt/material/tutorial.qmd
                 - text: "Exercise"
@@ -106,8 +100,6 @@ website:
             - section: "Giessen 2025 (JLU)"
               href: workshops/2025-jlu-giessen/index.qmd
               contents:
-                - text: "Overview and slides"
-                  href: workshops/2025-jlu-giessen/index.qmd
                 - text: "Tutorial 1: LMs and LMMs"
                   href: workshops/2025-jlu-giessen/material/1_lms_lmms_tutorial.qmd
                 - text: "Tutorial 2: GLMs and GLMMs"
@@ -120,8 +112,6 @@ website:
             - section: "Rio de Janeiro 2025 (UFRJ)"
               href: workshops/2025-ufrj-rio/index.qmd
               contents:
-                - text: "Overview and slides"
-                  href: workshops/2025-ufrj-rio/index.qmd
                 - text: "Tutorial 1: LMs and LMMs"
                   href: workshops/2025-ufrj-rio/material/1_lms_lmms_tutorial.qmd
                 - text: "Tutorial 2: GLMs and GLMMs"

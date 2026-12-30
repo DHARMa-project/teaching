@@ -1,26 +1,20 @@
 // Rules for the pages only; colours and fonts are in theme.scss, which the ISEC slides use too
 /*-- scss:rules --*/
 
-// Slides in a page, with the link below as a button
+// Slides in a page, with a small link below. Quarto shows the arrows on the slides only online,
+// not at localhost or 127.0.0.1 (preview: use 127.0.0.2)
 .slides-frame {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
-  margin-bottom: 1rem;
+  margin-bottom: .25rem;
   border: 1px solid $dharma-border;
   border-radius: .375rem;
 }
-.slides-frame + p > a {
-  display: inline-block;
-  padding: .375rem .75rem;
-  border: 1px solid $primary;
-  border-radius: .375rem;
-  text-decoration: none;
-  &:hover { background: $primary; color: #fff; }
-}
+.slides-frame + p { font-size: .85rem; text-align: right; }
 
 // Current position in sidebar and table of contents: grey band with a red line
-#quarto-sidebar .depth2 a, #quarto-sidebar .depth1 > .sidebar-item:not(.sidebar-item-section) a,
+#quarto-sidebar .depth2 a, #quarto-sidebar .depth1 > .sidebar-item > .sidebar-item-container > a,
 #quarto-margin-sidebar nav[role="doc-toc"] ul > li > a {
   display: block;
   margin-bottom: 2px;
@@ -43,7 +37,7 @@
   > ul { margin-left: 0; }
 }
 
-// Sidebar of a workshop: link back to the list, name of the workshop, pages
+// Sidebar of a workshop: link back to the list, name of the workshop (its overview page), pages
 #quarto-sidebar {
   padding-right: 0;
   .sidebar-section { padding-left: 0; }
@@ -58,7 +52,6 @@
     &::before { content: "\2190"; }
   }
   .depth1 > .sidebar-item-section > .sidebar-item-container > a {
-    padding-top: .25rem;
     font-size: 1.1rem;
     font-weight: 500;
     color: $dharma-text;
