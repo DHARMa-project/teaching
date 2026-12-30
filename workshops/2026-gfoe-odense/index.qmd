@@ -11,7 +11,7 @@ date-format: "YYYY"
 ---
 
 ::: {.callout-note}
-This is the material as used in the workshop, rendered with DHARMa 0.5.0, the version at that time. Results can differ from the current version. Some images were replaced by our own drawings. For current material see the [ISEC 2027 workshop](../2027-isec-merida/index.qmd).
+This is the material as used in the workshop, rendered with DHARMa 0.5.0, the version at that time. Results can differ from the current version. Some images were replaced by our own drawings. See our [latest material](../../index.qmd).
 :::
 
 ## Content

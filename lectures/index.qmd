@@ -14,7 +14,7 @@ listing:
   field-display-names:
     date: "Year"
     description: "Event"
-    author: "Speakers"
+    author: "Instructors/Authors"
   sort-ui: false
   filter-ui: false
 ---

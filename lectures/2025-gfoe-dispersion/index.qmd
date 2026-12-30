@@ -8,12 +8,10 @@ author:
     url: https://www.uni-regensburg.de/biologie-vorklinische-medizin/forschen/arbeitsgruppen/ag-hartig/team/prof-dr-florian-hartig
 date: 2025-01-01   # only the year is shown
 date-format: "YYYY"
-language:
-  title-block-author-plural: "Speakers"
 ---
 
 ::: {.callout-note}
-This is the material as used in the talk, rendered with DHARMa 0.4.7, the version at that time. Results can differ from the current version, for example because the default simulations for mixed models have changed. Some images were replaced by our own drawings. For current material see the [ISEC 2027 workshop](../../workshops/2027-isec-merida/index.qmd).
+This is the material as used in the talk, rendered with DHARMa 0.4.7, the version at that time. Results can differ from the current version, for example because the default simulations for mixed models have changed. Some images were replaced by our own drawings. See our [latest material](../../index.qmd).
 :::
 
 ## Content

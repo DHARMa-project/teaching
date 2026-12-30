@@ -149,7 +149,7 @@ format:
 html-math-method: mathml
 
 language:
-  title-block-author-single: "Instructor"
-  title-block-author-plural: "Instructors"
+  title-block-author-single: "Instructor/Author"
+  title-block-author-plural: "Instructors/Authors"
   title-block-published: "Date"
   search-text-placeholder: "Search for"
